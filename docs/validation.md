@@ -3243,3 +3243,98 @@ reference (design decision 4). Their evidence is the reference's
 `test_interrupted_and_failed_creation_recovers_both_roles`, part of the full
 `--network`, did not run; its follow-up stands. A Claude regression outside
 the changed components would show only in the next full run.
+
+## Adoption of `sandbox-ref-37`: 2026-11-29
+
+Copied from `sandbox-container` tag `sandbox-ref-37` (commit `be37568`):
+- modified (33): `launcher/core.sh`, `launcher/windows/core.ps1`,
+  `network/.containerignore`, `network/Containerfile`, `network/README.md`,
+  `network/control.py`, `network/guard.c`, `network/mux.py`, `network/policy.py`,
+  `network/proxy.py`, `network/qualification_probe.py`,
+  `network/qualification_proxy.py`, `network/qualification_records.py`,
+  `network/qualify.py`, `network/relay.py`, `network/revisions.py`,
+  `network/session.py`, `setup/common.py`, `setup/launch.py`, `setup/setup.py`,
+  `setup/smoke.py`, `setup/toolchains.py`, `tests/mux_fault_boundary.py`,
+  `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`,
+  `tests/test_mux.py`, `tests/test_network_policy.py`,
+  `tests/test_qualification.py`, `tests/test_session.py`, `tests/test_setup.py`,
+  `tests/test_toolchains.py`, `tests/windows/shim_tests.ps1`;
+- added (10): `network/mirror.py`, `network/mirror_cache.py`,
+  `network/mirror_metadata.py`, `network/mirror_policy.py`,
+  `network/mirror_settings.py`, `setup/mirrors.py`,
+  `setup/mirror-catalog/al2023.json`, `setup/mirror-catalog/rocky9.json`,
+  `tests/test_dependency_mirror.py`, `tests/test_mirror_profiles.py`.
+
+The `tests/test_reference_copy.py` manifest moved to `sandbox-ref-37`
+(`be3756828e78aef03770ad8ad9d273051bfe2311`). `claude-container.ps1` and
+`.gitattributes` already matched `sandbox-ref-37` byte-for-byte.
+
+Claude's own changes:
+- `Containerfile` and `.containerignore`: copied `network/revisions.py` beside
+  `network/relay.py` and `network/mux.py` and admitted `!network/revisions.py`.
+- `tests/test_image_pins.py`: added `BuildContextTests` validating `.`,
+  `network`, and `launcher/engine` build contexts and copied local Python
+  imports.
+- `tests/test_runtime.py`: included `network/revisions.py` in
+  `test_build_context_excludes_sensitive_and_unrelated_files`.
+- `tests/test_setup_wrapper.py`: updated `answers()` for `mirror` mode, added
+  saved `mirror` mode (confirming empty `CLAUDE_CONTAINER_NETWORK` over saved
+  `mirror` selects Claude's `provider` default requiring setup), and updated the
+  invalid-mode assertion to `must be offline, mirror, provider, or unrestricted`.
+- `tests/test_network_runtime.py`: copied `setup/mirrors.py` and
+  `setup/mirror-catalog/` in `setUp()`, and updated
+  `test_readiness_binds_policy_guard_and_protocol` to mutate `mux=2` → `mux=1`
+  for `MUX_PROTOCOL = 2`.
+- `tests/test_setup_runtime.py`: updated guard revision assertion to
+  `abi3-seccomp-mux-v2`, updated historical-proxy readiness mutation to strip
+  ` tls={ENFORCEMENT}` (asserting the mutation modified the source), and aligned
+  `answers()` with `mirror` mode.
+- `README.md`, `docs/setup.md`, `AGENTS.md`, `docs/network-contract.md`:
+  documented `mirror` mode, `/mirror/` coexistence in `provider` mode,
+  `--container-mirror`, `.sandbox-mirrors.json`, client settings, request
+  visibility disclosure, `MUX_PROTOCOL` v2 / `GUARD_REVISION` v2 refresh
+  requirements, and updated the parity table.
+
+### Working session
+
+Guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
+rootless `cgroupfs`, kernel `6.6.87.2-microsoft-standard-WSL2`, host Python
+`3.11.2`, drvfs `/mnt/d/`). Containerized private-storage suites ran as UID
+`1000:1000` on private `0700` tmpfs (`/work`, `/sandbox-test-tmp`) inside
+offline `localhost/docgen:1.0.0` (Python `3.12.3`) and Rocky Linux 9
+(`c7307cfbcff9`, Python `3.9.25`). No real credentials or model requests were
+used.
+
+| Check | Result |
+| --- | --- |
+| `bash -n claude-container.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh`, `py_compile`, `git diff --check`, `openspec validate adopt-sandbox-ref-37 --strict` | Passed (0 errors, 0 warnings) |
+| Host Python `3.11.2`: `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_image_pins`, `tests.test_dependency_mirror` (with `npm`) | Passed: 56 ran, 56 passed, 0 skipped, 0 failed (includes `LineEndings`, `BuildContextTests`, and sibling tag byte-identity check) |
+| `localhost/docgen:1.0.0` (Python `3.12.3`, private `0700` tmpfs): full unit discovery `python3 -B -m unittest discover -s tests` | 625 ran: 537 passed, 86 skipped (opt-in real-engine runtime tests + 1 `npm`-absent test), 0 failures; the only 2 errors are `FileNotFoundError: 'git'` in `test_alignment.LineEndings` (both passed on host above) |
+| Rocky Linux 9 (`c7307cfbcff9`, Python `3.9.25`, private `0700` tmpfs): 14 host-runnable modules (`test_mirror_profiles`, `test_dependency_mirror` non-npm classes, `test_setup`, `test_setup_wrapper`, `test_wrapper`, `test_toolchains`, `test_session`, `test_qualification`, `test_image_pins`, `test_platform`, `test_windows_bootstrap`, `test_windows_enter`, `test_engine`, `test_tls_client_hello`) | Passed: 331 ran, 323 passed, 8 skipped, 0 failures, 0 errors (34/34 in mirror modules + 297/297 in the remaining 12 modules) |
+| `bash tests/run-runtime.sh --setup` | Unavailable in the working session (`localhost/claude-code:latest` absent from session image store); `test_setup` and `test_setup_wrapper` passed in `docgen:1.0.0` and Rocky 9 Python `3.9.25` |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the working session (`localhost/claude-code:latest` absent); `tests/test_setup_runtime.py` compiled and discovered cleanly |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the working session (`localhost/claude-code:latest` and `localhost/claude-guard-toolchain:development` absent); `test_qualification` passed in discovery and on Python `3.9.25` |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable in the working session (`localhost/claude-code:latest` absent); `test_launcher` and `test_wrapper` passed in discovery |
+| `bash tests/run-runtime.sh` | Unavailable in the working session (`localhost/claude-code:latest` absent); `tests/test_runtime.py` compiled and discovered cleanly |
+| `bash tests/run-runtime.sh --network-policy` | Unavailable in the working session (`localhost/claude-code:latest` absent); `test_network_policy` passed in discovery |
+| `bash tests/run-runtime.sh --mux` | Unavailable in the working session (`localhost/claude-code:latest` absent); `test_mux` passed in discovery |
+| `bash tests/run-runtime.sh --guard` | Unavailable in the working session (`localhost/claude-code:latest` and `localhost/claude-guard-toolchain:development` absent) |
+| `bash tests/run-runtime.sh --network` | Unavailable in the working session (`localhost/claude-code:latest` and `localhost/claude-guard-toolchain:development` absent); `tests/test_network_runtime.py` compiled and discovered cleanly |
+| `tools/shellcheck.sh .`, `tools/powershell.sh .` | Unavailable in the working session (pinned ShellCheck and PSScriptAnalyzer images absent offline); passed on `sandbox-container` at `sandbox-ref-37` (`be37568`) on Rocky Linux 9 |
+
+Reference evidence for the byte-identical shared files at `sandbox-ref-37`
+(`be37568`, recorded in `sandbox-container/docs/validation.md`):
+- Native Rocky Linux 9 (`Python 3.9.25`, Podman `5.8.0`): `tools/shellcheck.sh .`
+  OK, `tools/powershell.sh .` OK, `tools/mirror-validate.sh .` `22 passed, 0 failed, 0 skipped`.
+- WSL: `tools/mirror-validate.sh .` `21 passed, 0 failed, 1 skipped`.
+- Windows Podman Machine (PowerShell 7): `tools/mirror-validate.ps1` `23 passed, 0 failed, 1 skipped`.
+
+### Follow-up after closure
+
+- On WSL or the native Linux host (after refreshing `claude-container --container-setup` images), from `sandbox-container`:
+  - `bash tools/shellcheck.sh ../claude-container` and `bash tools/powershell.sh ../claude-container`: pending.
+  - `bash tools/adoption-run.sh /mnt/d/Workspace/sandboxes/claude-container sandbox-ref-36 sandbox-ref-37`: pending.
+  - `bash tools/mirror-validate.sh ../claude-container`: pending.
+- On a Windows host (after rerunning `.\claude-container.ps1 --container-setup` with image refresh), from `sandbox-container`:
+  - `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` on Windows PowerShell 5.1: pending.
+  - `.\tools\mirror-validate.ps1 -Checkout <the Windows checkout>` on Windows PowerShell 5.1 and PowerShell 7: pending.

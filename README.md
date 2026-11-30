@@ -203,8 +203,9 @@ does not establish real provider authentication or model behavior.
 or the provider settings that setup saves, the launch stops with setup guidance
 before any engine or state operation. First-run setup proposes `provider` with
 account authentication and saves the selected mode for its managed launcher. Operators
-can explicitly choose `offline` for prepared restricted sessions or `unrestricted`
-for broad networking. Offline sessions cannot reach the Claude API.
+can explicitly choose `offline` for prepared restricted sessions, `mirror` for
+read-only operator-approved dependency reads without provider access, or `unrestricted`
+for broad networking. Offline and mirror sessions cannot reach the Claude API.
 A required image build also needs
 exact `CLAUDE_CONTAINER_MAINTENANCE=1`; runtime mode never grants maintenance
 authority. An absent image no longer triggers an implicitly authorized build.
@@ -219,10 +220,15 @@ CLAUDE_CONTAINER_NETWORK=unrestricted CLAUDE_CONTAINER_MAINTENANCE=1 bash ./clau
 | --- | --- |
 | unset or empty | `provider`; without setup's saved provider settings the launch stops with setup guidance |
 | `offline` | `--network=none`; own loopback services only |
-| `provider` | Same isolation plus an external CONNECT proxy with initial and retried TLS SNI binding |
+| `mirror` | Same isolation plus the read-only dependency mirror (`http://127.0.0.1:18081/mirror/`); no provider CONNECT |
+| `provider` | Same isolation plus an external CONNECT proxy (initial and retried TLS SNI binding) and the read-only dependency mirror |
 | `unrestricted` | Explicit ordinary runtime networking |
 
-Every agent container, in all three modes and including shell mode, and every
+Manage dependency mirror profiles on the host with
+`claude-container --container-mirror list|add|remove|verify`; see
+[Dependency mirror profiles](docs/setup.md#dependency-mirror-profiles).
+
+Every agent container, in every mode and including shell mode, and every
 session proxy explicitly drops all Linux capabilities and
 enables container-level `no-new-privileges` before startup. Caller UID/GID and
 `--userns=keep-id`, standard OCI seccomp, SELinux policy and existing mount
@@ -435,12 +441,21 @@ a foreign API key or account: `api.anthropic.com` under `anthropic-api`, and
 `api.anthropic.com` or `platform.claude.com` under `anthropic-account`. Setup
 asks you to acknowledge this whenever provider mode is selected. Narrowing the
 account inventory reduces the number of such hosts but does not close the
-channel; only offline mode removes it. Credential-injecting TLS interception is
+channel; only offline mode removes it. In `mirror` and `provider` modes,
+approved dependency mirror upstreams can also observe allowed request paths,
+permitted read headers and timing: clients speak HTTP to the confined loopback
+listener (`http://127.0.0.1:18081/mirror/`), and the trusted mirror opens
+verified HTTPS connections upstream. Setup asks you to acknowledge this notice
+when `mirror` mode is selected, and offline mode starts with neither channel.
+Credential-injecting TLS interception is
 evaluated in the [network contract](docs/network-contract.md#credential-injecting-interception-not-implemented)
 and is not implemented.
 
-Provider releases require proxy enforcement identity `tls-clienthello-sni-v2`.
-Deploy protected wrapper code and the rebuilt immutable proxy image together;
+Restricted mirror and provider releases require proxy enforcement identity
+`tls-clienthello-sni-v2`, multiplex protocol v2, guard revision
+`abi3-seccomp-mux-v2` and the runtime image copy of `network/revisions.py`.
+Rerun `--container-setup` with image refresh after upgrading so the runtime
+image, immutable proxy image, guard binary and qualification report match;
 old images fail readiness before Claude starts. ECH/GREASE clients are unsupported
 unless configured to use a supported non-ECH handshake; no automatic bypass or
 TLS interception occurs. A rollback to an old release removes this guarantee;
@@ -611,7 +626,7 @@ with its storage when the session ends. Without images in the library, or with
   privilege is unsupported. The engine image declares these four capabilities
   (`SETUID`, `SETGID`, `SYS_CHROOT` and `CHOWN`) in its
   `io.containers.capabilities` label, so Podman starts the engine without a
-  capability error. An engine image built before `sandbox-ref-36` keeps its
+  capability error. An engine image built before `sandbox-ref-37` keeps its
   base's label, and Podman logs `Capabilities requested by user or image are
   not allowed by default` at each start. The message is harmless, because
   Podman keeps the engine's capabilities. Rerun
@@ -770,7 +785,7 @@ preferences and images are installed there, in `~/.local/lib/claude-container`.
 Its output leaves out the Linux shell guidance; the entry prints how to start
 sessions.
 Setup finds the machine's own Podman service, so it offers provider
-networking, the default, with the account or API method, and offline and
+networking, the default, with the account or API method, and offline, mirror and
 unrestricted networking, as on Linux.
 
 With the account method, setup offers to run `claude auth login --claudeai`
@@ -820,7 +835,7 @@ process budget uses the process rlimit, as the launch notices state (see
 
 | Variable | Meaning |
 | --- | --- |
-| `CLAUDE_CONTAINER_NETWORK` | `provider`, `offline` or `unrestricted` for one launch (default: the mode setup saved); a restricted mode needs a setup that prepared it |
+| `CLAUDE_CONTAINER_NETWORK` | `provider`, `mirror`, `offline` or `unrestricted` for one launch (default: the mode setup saved); a restricted mode needs a setup that prepared it |
 | `CLAUDE_CONTAINER_WSL_DISTRO` | WSL distribution (default `podman-machine-default`) |
 | `CLAUDE_CONTAINER_WSL_USER` | user in the distribution (default `user`) |
 | `CLAUDE_CONTAINER_WSL_INSTALLATION` | absolute installation path in the distribution, when setup used another one |
@@ -925,6 +940,12 @@ claude-container --container-toolchain list
   adds to the machine (see [Trusting a host CA on Windows](#trusting-a-host-ca-on-windows)).
   The entry forwards no Windows proxy variable, so `add` downloads without an
   explicit HTTP proxy; pulls follow the machine's Podman configuration.
+- **Dependency mirror profiles:** `--container-mirror add|list|remove|verify`
+  runs through `claude-container.ps1` in the same machine, sharing
+  `~/.local/share/sandbox-mirrors` across wrappers. Operator profile JSON files
+  may live on a local Windows drive (`C:\...`) outside writable project,
+  widened worktree, state and entry directories; recreating the machine removes
+  the installed mirror library too.
 
 ### Install as a command
 

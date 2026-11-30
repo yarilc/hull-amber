@@ -419,11 +419,13 @@ CHECK
             path.write_text('synthetic excluded sentinel')
         (context / 'network/relay.py').write_text('explicit runtime input')
         (context / 'network/mux.py').write_text('explicit transport input')
+        (context / 'network/revisions.py').write_text('explicit revision constants')
         self.build_fixture(context, '''COPY . /claude-build-context/
 RUN test -f /claude-build-context/Containerfile \\
     && test -f /claude-build-context/.containerignore \\
     && test -f /claude-build-context/network/relay.py \\
-    && test -z "$(find /claude-build-context -mindepth 1 ! -path /claude-build-context/Containerfile ! -path /claude-build-context/.containerignore ! -path /claude-build-context/network ! -path /claude-build-context/network/relay.py ! -path /claude-build-context/network/mux.py -print -quit)"
+    && test -f /claude-build-context/network/revisions.py \\
+    && test -z "$(find /claude-build-context -mindepth 1 ! -path /claude-build-context/Containerfile ! -path /claude-build-context/.containerignore ! -path /claude-build-context/network ! -path /claude-build-context/network/relay.py ! -path /claude-build-context/network/mux.py ! -path /claude-build-context/network/revisions.py -print -quit)"
 ''')
 
     def test_image_smoke_both_state_modes(self):
