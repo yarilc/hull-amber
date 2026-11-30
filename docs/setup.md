@@ -301,7 +301,9 @@ An operator file uses JSON with `schema` set to `1`, a `name`, a `revision`,
 a Boolean `default` and an `upstreams` array. Each upstream has an `id`, an
 `ecosystem` and an HTTPS `base_url` directory prefix. A LAN repository also
 lists its approved IP `addresses`. A Go upstream names its approved
-`module_prefixes`. A split repository can also list `artifact_bases`. Each
+`module_prefixes` and can declare an optional separate `sumdb` origin
+(`{"base_url": "https://sum.golang.org/"}`, with optional LAN `addresses`). A
+split repository can also list `artifact_bases`. Each
 entry names one HTTPS `base_url` and can declare its own LAN `addresses`.
 On native Linux and standalone WSL, keep these files in native protected
 storage outside the workspace and state mounts, including the parent workspace
@@ -317,8 +319,11 @@ installed profiles in `.sandbox-mirrors.json` at its workspace root. The file
 contains a single `profiles` array. Selections from the file follow its array
 order, with matching default toolchain declarations (`registries`) appended in
 toolchain name order. The launcher keeps the first occurrence of each name,
-warns about unknown names and reports the selected revisions. Edits apply to
-subsequent sessions.
+warns about uninstalled names requested by `.sandbox-mirrors.json`, silently
+omits uninstalled names declared only by toolchain `registries`, and reports
+the selected revisions. Edits apply to subsequent sessions. Existing installed
+catalog toolchains can be refreshed to pick up updated `registries` and `notes`
+by rerunning `claude-container --container-toolchain add <name>`.
 
 For DNF, configure a scenario repository with `baseurl` pointing to the
 active local mirror URL and `gpgcheck=1`. Set `gpgkey` to the distribution or
@@ -349,31 +354,68 @@ x86_64. After installing it, use the `core` local route and append the
 When reviewing a new AL2023 release, review its upstream prefixes in
 `sandbox-container` before updating the catalog.
 
-With an active Maven upstream, the launcher sets Maven 3.9's `MAVEN_ARGS`
-to the generated settings path. To select it explicitly, pass
+The catalog also ships four opt-in (`default: false`) public language profiles:
+`maven-central`, `pypi`, `npm` and `crates-io`. Add them by name with
+`claude-container --container-mirror add <name>` and verify with
+`claude-container --container-mirror verify`. Matching language toolchains in
+the catalog declare these profile names in `registries` and print mirror
+guidance when added.
+
+With an active Maven upstream (`maven-central`), the launcher sets Maven 3.9's
+`MAVEN_ARGS` to the generated settings path. To select it explicitly, pass
 `mvn --settings /opt/sandbox-egress/client/maven-settings.xml`. The settings
 apply to dependency and plugin repositories for the Maven invocation.
 
-For PyPI, use the index origin root as `base_url` and approve any separate
-wheel or source-distribution prefixes under `artifact_bases`. The launcher
-sets `PIP_INDEX_URL` to the local `/simple/` route. The mirror preserves the
-hashes and metadata attributes the client needs to verify and select files.
+For PyPI (`pypi`), use the index origin root as `base_url` and approve any
+separate wheel or source-distribution prefixes under `artifact_bases`. The
+launcher sets `PIP_INDEX_URL` to the local `/simple/` route. The mirror
+preserves the hashes and metadata attributes the client needs to verify and
+select files.
 
-For npm, the launcher sets `npm_config_registry` and disables automatic
+For npm (`npm`), the launcher sets `npm_config_registry` and disables automatic
 audit requests. Approve any separate tarball origin under `artifact_bases`.
 Use a lockfile generated with the active mirror settings, or a lockfile whose
 resolved URLs already point within its approved routes. Rejecting registry
 write requests is part of the mirror policy.
 
-For Cargo, use `cargo --config /opt/sandbox-egress/client/cargo.toml fetch`.
+For Cargo (`crates-io`), use `cargo --config /opt/sandbox-egress/client/cargo.toml fetch`.
 The generated file selects the approved sparse index and replaces the default
 crates.io source. Approve the crate download prefix under `artifact_bases`.
 
 For Go, the generated environment uses one `GOPROXY` URL, with the checksum
-database enabled. Approve module prefixes in the Go upstream's operator
-profile. A Go proxy must serve the matching `/sumdb/sum.golang.org/` protocol
-for public module checksum verification. `probe_path` can select a small
-approved verification index when a registry lacks the default sample.
+database enabled (`GOSUMDB=sum.golang.org`). Because `module_prefixes` are an
+explicit operator trust decision, Go is configured through an operator profile
+rather than a wildcard catalog entry. Public `https://proxy.golang.org/` does
+not serve `/sumdb/sum.golang.org/supported`, so declare `sumdb` pointing to
+`https://sum.golang.org/`; the mirror then answers `/sumdb/sum.golang.org/supported`
+locally with `200` and forwards verified checksum lookups for approved modules
+to `sum.golang.org`. Corporate Go proxies that already serve
+`/sumdb/sum.golang.org/` natively can omit `sumdb`. For `@v/list` and `@latest`
+discovery probes on strict path-segment ancestors of an approved prefix (for
+example `golang.org/@v/list` when `golang.org/x/text` is approved), the mirror
+returns a local `404` without contacting any upstream. `probe_path` selects a
+small approved module index when the first prefix is a broad host or org prefix:
+
+```json
+{
+  "schema": 1,
+  "name": "go",
+  "revision": "1",
+  "default": false,
+  "upstreams": [
+    {
+      "id": "goproxy",
+      "ecosystem": "go",
+      "base_url": "https://proxy.golang.org/",
+      "probe_path": "golang.org/x/text/@v/list",
+      "module_prefixes": ["golang.org/x/text", "github.com/google/uuid"],
+      "sumdb": {
+        "base_url": "https://sum.golang.org/"
+      }
+    }
+  ]
+}
+```
 
 ## Managed installation and launch
 
