@@ -37,9 +37,10 @@ Claude Code:
   bootstrap, and agent-side relay. The wrapper calls the helper and never
   re-implements proxy lifecycle, guard arguments or proxy cleanup in-line.
 - `setup/` contains host-only interactive preparation, declarative managed
-  preferences, the exec-based launcher, a sandbox smoke check and the
-  operator toolchain library (`setup/toolchains.py`, mounted read-only at
-  `/toolchains`).
+  preferences, the exec-based launcher, a sandbox smoke check, the operator
+  toolchain library (`setup/toolchains.py`, mounted read-only at `/toolchains`),
+  and the operator dependency mirror library (`setup/mirrors.py` and
+  `setup/mirror-catalog/`).
 
 ## Shared and agent-specific files
 
@@ -119,11 +120,15 @@ Setup is the first step for new users. An unset or empty
 protected installation or the saved provider settings (profile, policy, runtime
 directory, proxy image) the launch stops with setup guidance before engine
 queries or state creation, and explicit empty overrides never restore a saved
-mode. Help, setup and standalone fixed qualification retain their dedicated
-checks. Qualification uses the same default mode and never admits a supplied
-application command. Maintenance
-consent does not select a runtime mode. Offline cannot reach the Claude API.
-Restricted sessions must use the static ABI-3
+mode. Help, setup, `--container-mirror`, `--container-toolchain` and standalone fixed
+qualification retain their dedicated checks. Qualification uses the same default
+mode and never admits a supplied application command. Maintenance consent does
+not select a runtime mode. Offline and mirror modes cannot reach the Claude API.
+Explicit `mirror` mode serves operator-approved read-only dependencies through
+the confined mirror without provider CONNECT; `provider` mode also serves the
+dependency mirror alongside its CONNECT tunnels over multiplex protocol v2
+(`GUARD_REVISION` `abi3-seccomp-mux-v2`, with `network/revisions.py` copied into
+the runtime image and admitted in `.containerignore`). Restricted sessions must use the static ABI-3
 Landlock/additive-seccomp bootstrap before any application code. Keep fail-closed
 per-session checks; never restore the superseded IP-only path.
 Restricted modes require a verified

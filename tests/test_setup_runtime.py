@@ -77,9 +77,11 @@ class SetupRuntime(unittest.TestCase):
 
     def answers(self, mode, ca=False):
         answers = [('Protected native installation directory', str(self.root)), ('Network mode', mode)]
+        if mode == 'mirror':
+            answers += [('Acknowledge that approved mirror upstreams', 'yes')]
         if mode == 'provider':
             answers += [('Acknowledge that allowed provider hosts', 'yes')]
-        if mode != 'offline':
+        if mode not in ('offline', 'mirror'):
             answers += [('Authentication method', 'account')]
         answers += [('State mode', 'isolated'), ('Private isolated state directory', str(self.base / 'state')),
                     ('Enable Claude permission bypass', 'no'),
@@ -94,14 +96,14 @@ class SetupRuntime(unittest.TestCase):
             answers += [('CA bundle file', str(bundle))]
         answers += [('Managed launch command path', str(self.command)),
                     ('Podman launch endpoint', self.env['CONTAINER_HOST'])]
-        if mode == 'provider':
+        if mode in ('provider', 'mirror'):
             answers += [('Private native egress runtime directory', str(self.base / 'egress'))]
         answers += [('Refresh prepared images', 'no'), ('Apply this installation', 'yes')]
         return answers
 
     def setup_run(self, mode, source=ROOT, login_prompt=True, ca=False):
         answers = self.answers(mode, ca=ca)
-        if mode != 'offline' and login_prompt:
+        if mode not in ('offline', 'mirror') and login_prompt:
             answers += [('Run Claude account login now?', 'no')]
         return pty_run(['bash', str(source / 'claude-container.sh'), '--container-setup'],
                        self.env, self.workspace, answers, timeout=180)
@@ -136,7 +138,7 @@ class SetupRuntime(unittest.TestCase):
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('Claude Code', result.stdout)
-        self.assertIn('enforced revision=abi3-seccomp-mux-v1', result.stderr)
+        self.assertIn('enforced revision=abi3-seccomp-mux-v2', result.stderr)
         self.assertRegex(result.stderr, r'(INFO\[\d+\] Should restart: false|level=info msg="Should restart: false")')
         self.assertNotRegex(result.stderr, r'ERRO\[\d+\] Should restart: false')
         self.assertNotIn('level=error msg="Should restart: false"', result.stderr)
@@ -145,7 +147,10 @@ class SetupRuntime(unittest.TestCase):
         old_source = self.base / 'old-proxy-source'
         shutil.copytree(release, old_source)
         proxy_source = old_source / 'network/proxy.py'
-        proxy_source.write_text(proxy_source.read_text().replace("' mux=1 tls=' + ENFORCEMENT", "' mux=1'"))
+        original_proxy = proxy_source.read_text()
+        mutated_proxy = original_proxy.replace(' tls={ENFORCEMENT}', '')
+        self.assertNotEqual(mutated_proxy, original_proxy)
+        proxy_source.write_text(mutated_proxy)
         current_proxy = self.proxy_selection.read_text()
         self.proxy_selection.write_text(self.build_proxy(old_source / 'network'))
         old_candidates = set(self.root.joinpath('releases').iterdir())

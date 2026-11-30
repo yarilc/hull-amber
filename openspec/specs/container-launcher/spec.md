@@ -252,7 +252,7 @@ Launch-engine verification SHALL accept exactly one valid response record, with 
 - **THEN** startup fails with the invalid-response diagnostic
 
 ### Requirement: Restricted launches require current local qualification
-Before an ordinary offline or provider application runs, the wrapper SHALL validate a protected successful qualification report. The report SHALL match the current host, engine and enforcement inputs, and the network mode the launcher resolved, including Claude's provider default. Missing or mismatched evidence SHALL stop startup with requalification guidance. A report SHALL NOT replace per-launch engine, protected-path, guard, policy or readiness checks. Unrestricted launches and wrapper help SHALL NOT require this report.
+Before an ordinary `offline`, `mirror`, or `provider` application runs, the wrapper SHALL validate a protected successful qualification report matching the current host, engine, enforcement inputs, and resolved network mode (including Claude's `provider` default). Missing or mismatched evidence SHALL stop startup with requalification guidance. A report SHALL NOT replace per-launch checks. Unrestricted launches and wrapper help SHALL NOT require this report.
 
 #### Scenario: Changed environment or artifacts
 - **WHEN** any of these differs from the report: kernel/boot, engine version/backend/endpoint, effective security-policy state, guard/code, runtime/proxy image identity, hardening, gate revision, or the selected mode/profile/policy
@@ -273,6 +273,11 @@ Before an ordinary offline or provider application runs, the wrapper SHALL valid
 - **WHEN** a launch leaves `CLAUDE_CONTAINER_NETWORK` unset
 - **THEN** the qualification check and every Python helper use `provider`, the mode the launcher resolved from the profile
 
+#### Scenario: Explicit mirror mode requires qualification
+- **WHEN** `CLAUDE_CONTAINER_NETWORK=mirror` is selected for a qualified installation
+- **THEN** the session reports `network mode=mirror` and reaches approved dependency profiles through the confined mirror
+- **AND** the launch uses the restricted guard and no provider policy or authentication method
+
 ### Requirement: Consistent restricted prerequisite decisions
 Wrapper startup and interactive setup SHALL use the same protected platform eligibility rules and diagnostic categories. Malformed or unavailable engine/platform evidence SHALL fail closed. The shared rules SHALL preserve launch endpoint verification and SHALL NOT reject SELinux/AppArmor merely for being enabled.
 
@@ -282,7 +287,7 @@ Wrapper startup and interactive setup SHALL use the same protected platform elig
 - **AND** setup additionally requires candidate qualification before activation while ordinary startup requires current qualification
 
 ### Requirement: Actionable missing-setup admission
-An ordinary launch with an unset or empty effective `CLAUDE_CONTAINER_NETWORK` SHALL select `provider`, Claude's default mode. When the checkout or installation has no built guard, or when any of `CLAUDE_CONTAINER_NETWORK_PROFILE`, `CLAUDE_CONTAINER_NETWORK_POLICY`, `CLAUDE_CONTAINER_NETWORK_RUNTIME_DIR` and `CLAUDE_CONTAINER_EGRESS_IMAGE` is missing, it SHALL exit with status 1 and an English stderr message directing the user to invoke the wrapper with `--container-setup`. That refusal SHALL precede engine queries, state creation and image or resource operations. It SHALL NOT prompt, run setup or launch an application. With all four settings present, the default provider launch SHALL apply every provider check, as an explicit one does.
+An unset or empty effective `CLAUDE_CONTAINER_NETWORK` SHALL select `provider`, Claude's default. Without a built guard or any of the four provider settings (`NETWORK_PROFILE`, `NETWORK_POLICY`, `NETWORK_RUNTIME_DIR`, `EGRESS_IMAGE`), it SHALL exit 1 with setup guidance before engine queries or state creation. Explicit `mirror` mode SHALL require a protected installation, runtime directory, and egress image without provider policy. Invalid modes SHALL fail naming `offline, mirror, provider, or unrestricted`.
 
 #### Scenario: First ordinary invocation
 - **WHEN** the wrapper is invoked without an effective network mode and without provider settings, interactively or with redirected input
@@ -304,9 +309,13 @@ An ordinary launch with an unset or empty effective `CLAUDE_CONTAINER_NETWORK` S
 - **THEN** the wrapper runs a provider session with every provider, protected-installation and qualification check
 
 #### Scenario: Dedicated entry points remain reachable
-- **WHEN** help, interactive setup or the standalone qualification operation is requested without a network mode
+- **WHEN** help, interactive setup, `--container-mirror`, or standalone qualification is requested without a network mode
 - **THEN** that entry point keeps its own argument, terminal, prerequisite and enforcement checks without ordinary missing-setup admission
 - **AND** help still takes precedence and qualification still cannot execute a supplied application command
+
+#### Scenario: Invalid network mode rejected
+- **WHEN** `CLAUDE_CONTAINER_NETWORK` is set to an unrecognized nonempty value
+- **THEN** the wrapper exits with status 1 before any engine query or state creation and names `offline, mirror, provider, or unrestricted`
 
 ### Requirement: Optional session lifetime limit
 `CLAUDE_CONTAINER_RUN_TIMEOUT` SHALL set the native engine lifetime of the agent container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget and of proxy lifetime.

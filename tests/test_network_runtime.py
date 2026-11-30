@@ -88,10 +88,11 @@ class NetworkRuntime(unittest.TestCase):
         (self.install / 'launcher/engine').mkdir(mode=0o700, parents=True, exist_ok=True)
         # The engine's build inputs from their one list (setup/engine.py), so a new input is never missing.
         for name in ('agent/profile.json', 'agent/policies/default.json', 'agent/launcher.sh', 'setup/common.py',
-                     'setup/toolchains.py', 'setup/engine.py', 'Containerfile', '.containerignore', 'launcher/core.sh',
-                     *engine.INPUTS):
+                     'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py', 'Containerfile', '.containerignore',
+                     'launcher/core.sh', *engine.INPUTS):
             shutil.copyfile(ROOT / name, self.install / name)
         shutil.copytree(ROOT / 'setup/toolchain-catalog', self.install / 'setup/toolchain-catalog', dirs_exist_ok=True)
+        shutil.copytree(ROOT / 'setup/mirror-catalog', self.install / 'setup/mirror-catalog', dirs_exist_ok=True)
         binary_dir = self.install / 'network/bin'
         binary_dir.mkdir(mode=0o700, exist_ok=True)
         for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
@@ -803,7 +804,7 @@ if args and args[0]=='start':
     ready=paths[0].read_text(); case=os.environ['NETWORK_READY_CASE']
     if case=='tls': ready=re.sub(r' tls=\\S+', '', ready)
     elif case=='guard': ready=ready.replace(' guard=', ' guard=wrong')
-    elif case=='protocol': ready=ready.replace(' mux=1', ' mux=2')
+    elif case=='protocol': ready=ready.replace(' mux=2', ' mux=1')
     else: ready='wrong-policy '+ready
     paths[0].write_text(ready); break
    time.sleep(.02)
