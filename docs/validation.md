@@ -3337,4 +3337,80 @@ Reference evidence for the byte-identical shared files at `sandbox-ref-37`
   - `bash tools/mirror-validate.sh ../claude-container`: pending.
 - On a Windows host (after rerunning `.\claude-container.ps1 --container-setup` with image refresh), from `sandbox-container`:
   - `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` on Windows PowerShell 5.1: pending.
-  - `.\tools\mirror-validate.ps1 -Checkout <the Windows checkout>` on Windows PowerShell 5.1 and PowerShell 7: pending.
+  - `.\tools\mirror-validate.ps1 -Checkout <the Windows checkout>` on Windows PowerShell 5.1 and PowerShell 7: PowerShell 7.7.0 Core passed (`24 passed, 0 failed, 1 skipped`, including `Provider coexistence: /mirror/ endpoint` and nested Rocky 9/AL2023 DNF `gpgcheck=1`, plus Claude-specific CONNECT+`/mirror/` and `mirror` env-isolation checks, `8 passed, 0 failed, 0 skipped` overall on `ec80d88`, 2026-11-30); PowerShell 5.1 pending.
+
+## Adoption of `sandbox-ref-38`: 2026-11-30
+
+Copied from `sandbox-container` tag `sandbox-ref-38` (commit `8f5495a`,
+`8f5495a6a12b4698e106ebdf0103dafed30811a4`):
+- modified (13): `network/mirror.py`, `network/mirror_policy.py`,
+  `setup/common.py`, `setup/mirrors.py`, `setup/toolchain-catalog/go.json`,
+  `setup/toolchain-catalog/maven3.9.json`,
+  `setup/toolchain-catalog/node24.json`,
+  `setup/toolchain-catalog/python3.13.json`,
+  `setup/toolchain-catalog/rust.json`, `setup/toolchains.py`,
+  `tests/test_dependency_mirror.py`, `tests/test_mirror_profiles.py`,
+  `tests/test_toolchains.py`;
+- added (4): `setup/mirror-catalog/crates-io.json`,
+  `setup/mirror-catalog/maven-central.json`, `setup/mirror-catalog/npm.json`,
+  `setup/mirror-catalog/pypi.json`;
+- removed (0).
+
+The `tests/test_reference_copy.py` manifest moved to `sandbox-ref-38`
+(`8f5495a6a12b4698e106ebdf0103dafed30811a4`). No changes to `Containerfile`,
+`.containerignore`, `network/Containerfile`, `network/.containerignore`,
+`claude-container.ps1`, `.gitattributes`, or Claude's per-agent tests were
+required (`tests/test_network_runtime.py` already copies `setup/mirror-catalog/`
+recursively).
+
+Claude's own updates:
+- `README.md` (1 reference updated by `propagate.py`).
+- `docs/setup.md`: documented optional Go `sumdb` origins (including
+  `https://sum.golang.org/`, local HTTP `200` on `/sumdb/sum.golang.org/supported`,
+  UTF-8 `latest` probing, narrow `module_prefixes` strict-ancestor `404` probes,
+  and a sample Go profile), the four opt-in public language catalog profiles
+  (`maven-central`, `pypi`, `npm`, `crates-io`), silent omission of uninstalled
+  default-toolchain `registries`, and refreshing installed catalog toolchains
+  with `claude-container --container-toolchain add <name>`.
+- `docs/network-contract.md`: updated the `Sandbox (reference)` parity row from
+  `sandbox-container` and updated Claude's row (`sandbox-ref-37` Windows 11
+  PowerShell 7 evidence and `sandbox-ref-38` working-session adoption results).
+
+### Working session
+
+Guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
+rootless `cgroupfs`, kernel `6.6.87.2-microsoft-standard-WSL2`, host Python
+`3.11.2`, drvfs `/mnt/d/`). Containerized private-storage suites ran as UID
+`1000:1000` on private `0700` tmpfs (`/work`, `/sandbox-test-tmp`) inside
+offline `localhost/docgen:1.0.0` (Python `3.12.3`) and Rocky Linux 9
+(`c7307cfbcff9`, Python `3.9.25`). No real credentials or model requests were
+used.
+
+| Check | Result |
+| --- | --- |
+| `bash -n claude-container.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh`, `py_compile`, `git diff --check`, `openspec validate adopt-sandbox-ref-38 --strict` | Passed (0 errors, 0 warnings) |
+| Host Python `3.11.2`: `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_image_pins`, `tests.test_dependency_mirror` (with real `npm`) | Passed: 61 ran, 61 passed, 0 skipped, 0 failed (includes `LineEndings`, `BuildContextTests`, sibling tag byte-identity check, Go separate `sumdb` origin, UTF-8 `sum.golang.org` tree-head verification, strict-ancestor `404` probes, and confined `Proxy`/`relay` transport) |
+| `localhost/docgen:1.0.0` (Python `3.12.3`, private `0700` tmpfs): full unit discovery `python3 -B -m unittest discover -s tests` | 632 ran: 543 passed, 87 skipped (opt-in real-engine runtime tests + 1 `npm`-absent test), 0 failures; the only 2 errors are `FileNotFoundError: 'git'` in `test_alignment.LineEndings` (both passed on host above) |
+| Rocky Linux 9 (`c7307cfbcff9`, Python `3.9.25`, private `0700` tmpfs): 14 host-runnable modules (`test_mirror_profiles`, `test_dependency_mirror` non-confined classes, `test_toolchains`, `test_setup`, `test_setup_wrapper`, `test_wrapper`, `test_session`, `test_qualification`, `test_image_pins`, `test_platform`, `test_windows_bootstrap`, `test_windows_enter`, `test_engine`, `test_tls_client_hello`) | Passed: 337 ran, 329 passed, 8 skipped, 0 failures, 0 errors |
+| `bash tests/run-runtime.sh --setup` | Unavailable in the working session (`localhost/claude-code:latest` absent from session image store); `test_setup` and `test_setup_wrapper` passed in `docgen:1.0.0` and Rocky 9 Python `3.9.25` |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the working session (`localhost/claude-code:latest` absent from session image store) |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the working session (`localhost/claude-code:latest` and `localhost/claude-guard-toolchain:development` absent from session image store); `test_qualification` passed in discovery and on Python `3.9.25` |
+| `tools/shellcheck.sh ../claude-container`, `tools/powershell.sh ../claude-container` | Unavailable in the working session (pinned ShellCheck and PSScriptAnalyzer images absent offline) |
+
+Reference evidence for the byte-identical shared files at `sandbox-ref-38`
+(`8f5495a`, recorded in `sandbox-container/docs/validation.md`):
+- Windows 11 + Podman Machine (`mirror` mode, at `c140b41`):
+  `.\sandbox-container.ps1 --container-install` refresh, `--container-mirror add`/`verify`
+  of `go-public` rev `2` (`sumdb` `https://sum.golang.org/`, narrow `module_prefixes`),
+  live `go get github.com/google/uuid` (`v1.6.0`) with `GOSUMDB=sum.golang.org`
+  intact, and unapproved `go get github.com/pkg/errors` (`403 Forbidden`) passed.
+
+### Follow-up after closure
+
+- on WSL or the native Linux host, from sandbox-container: `bash tools/adoption-run.sh /mnt/d/Workspace/sandboxes/claude-container sandbox-ref-37 sandbox-ref-38`: pending.
+- On WSL or native Rocky Linux 9 (after refreshing `claude-container --container-setup` images), from `sandbox-container`:
+  - `bash tools/shellcheck.sh ../claude-container` and `bash tools/powershell.sh ../claude-container`: pending.
+  - `bash tools/mirror-validate.sh ../claude-container` (including live `go get` and `provider` + `/mirror/` coexistence): pending.
+- On a Windows host (after running `.\claude-container.ps1 --container-install` / `--container-setup` with image refresh), from `sandbox-container`:
+  - `.\tools\mirror-validate.ps1 -Checkout <the Windows claude-container checkout>` on Windows PowerShell 5.1 and PowerShell 7: pending.
+  - Live Go smoke test in `provider` mode with `go-public` rev `2` (`GOSUMDB=sum.golang.org` intact): pending.

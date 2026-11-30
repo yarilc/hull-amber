@@ -626,7 +626,7 @@ with its storage when the session ends. Without images in the library, or with
   privilege is unsupported. The engine image declares these four capabilities
   (`SETUID`, `SETGID`, `SYS_CHROOT` and `CHOWN`) in its
   `io.containers.capabilities` label, so Podman starts the engine without a
-  capability error. An engine image built before `sandbox-ref-37` keeps its
+  capability error. An engine image built before `sandbox-ref-38` keeps its
   base's label, and Podman logs `Capabilities requested by user or image are
   not allowed by default` at each start. The message is harmless, because
   Podman keeps the engine's capabilities. Rerun
