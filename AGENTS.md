@@ -16,12 +16,26 @@ Claude Code:
   the managed installation inside a Podman machine's WSL distribution through
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
   systemd namespaces through `launcher/windows/enter.sh`. Windows supports
-  every network mode that setup prepared; see the README's Windows section.
+  every network mode that setup prepared; see `docs/windows.md`.
+- The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
+  `launcher/macos/guest.py` stages setup inputs and enters the protected
+  release on the selected rootless Apple Silicon Podman Machine. After a
+  completed setup the entry installs a private copy of the setup inputs in
+  `~/.local/lib/claude-container` on the Mac and the managed command
+  `~/.local/bin/claude-container`, and prints the `~/.zshrc` `PATH` line
+  without editing it. The Mac launcher and its installed copy, the command,
+  connection state and private guest files must stay outside the effective
+  writable project scope.
 - `Containerfile` defines the Claude Code runtime image and its shell/tooling
   baseline, including `nano` with `EDITOR` and `VISUAL` set to it. The image
   disables nano's history log in `/etc/nanorc`, because the home directory is
   read-only.
-- `README.md` documents setup, usage, persistence, and security boundaries.
+- `README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`
+  are rendered from `sandbox-container`'s templates with `agent/profile.json`
+  and `agent/readme-notes.md` (`tools/render_docs.py` there, run by
+  `tools/propagate.py --apply`). Put Claude-specific text in
+  `agent/readme-notes.md`; edits to the rendered files are overwritten at the
+  next adoption.
 - `openspec/` holds the OpenSpec project: `specs/` for the durable capability
   specs (for example `host-ca-trust`) and `changes/` for in-flight changes.
   Archived changes live in `changes/archive/`.
@@ -39,8 +53,8 @@ Claude Code:
 - `setup/` contains host-only interactive preparation, declarative managed
   preferences, the exec-based launcher, a sandbox smoke check, the operator
   toolchain library (`setup/toolchains.py`, mounted read-only at `/toolchains`),
-  and the operator dependency mirror library (`setup/mirrors.py` and
-  `setup/mirror-catalog/`).
+  and the operator dependency mirror library (`setup/mirrors.py`). Recipes and
+  mirror profiles are files the operator passes by path; no catalog is bundled.
 
 ## Shared and agent-specific files
 
@@ -138,8 +152,9 @@ requires a protected versioned policy/profile, private native host-path runtime
 directory and immutable proxy image ID/digest. Never silently broaden support or
 fall back to unrestricted networking. Exact maintenance opt-in is separate from
 runtime policy and does not constrain host image pulls or build RUN traffic.
-Native Linux and WSL2 x86_64 require usable Landlock ABI >= 3 and current protected
-local enforcement qualification; exact kernel/server pins and upper bounds are
+Native Linux and WSL2 x86_64 and Apple Silicon Podman Machine Linux aarch64
+require a matching guard, usable Landlock ABI >= 3 and current protected local
+enforcement qualification. Exact kernel/server pins and upper bounds are
 not admission rules. Preserve active SELinux/AppArmor without guaranteeing their
 compatibility. Never disable policy or accept an unavailable required control.
 Keep shared platform rules in protected code and validate qualification reports
@@ -208,9 +223,16 @@ only `AGENTS.md`.
 
 ## Testing Guidelines
 
-Run `python3 -m unittest discover -s tests -p 'test_launcher.py' -v` and
-`-p test_wrapper.py -v`, `bash -n`
-on changed shell scripts, and `git diff --check`. Run `test_image_pins.py`
+An adoption of a reference tag runs the checklist that `tools/propagate.py`
+of `sandbox-container` prints for it: the host unit tests of the reference
+copy, the alignment and the agent profile, and the runner modes that exercise
+Claude's own image, profile and tests. The shared tests that use only the
+fixture profiles are not rerun here; the SHA-256 pin and the reference's record
+are their evidence. A change to Claude's own files runs the modules and modes
+that exercise them, for example `python3 -m unittest discover -s tests -p
+test_wrapper.py -v` for the agent part or `bash tests/run-runtime.sh --network`
+for the provider runtime. Also run `bash -n` on changed shell scripts, and
+`git diff --check`. Run `test_image_pins.py`
 after any `Containerfile` or `tested.cli` change; image inputs stay pinned and
 change only through the maintenance procedure in `docs/validation.md`. Every
 agent container drops capabilities and receives memory/CPU/process budgets in

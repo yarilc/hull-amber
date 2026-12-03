@@ -18,8 +18,8 @@ fi
 pattern=test_runtime.py
 guard_environment=()
 if [[ "${1:-}" == --wrapper ]]; then
-    # The shared launcher tests and this wrapper's own: test_launcher.py, test_wrapper.py.
-    pattern='test_[lw][ar][au]*.py'
+    # Claude's own agent-part tests; the shared launcher tests run in the reference.
+    pattern=test_wrapper.py
     shift
 elif [[ "${1:-}" == --setup ]]; then
     pattern=test_setup.py
