@@ -14,56 +14,47 @@ available through `--container-help` without loading preferences or using Podman
 
 ## Choices and preparation
 
-The prompts cover network access (`offline`, `mirror`, `provider` or
-`unrestricted`), account/API authentication for provider use,
-shared/fresh isolated state, permission bypass, worktree scope, host CA trust,
-installation/command paths and the Podman endpoint. Provider choices
-select `anthropic-account` or `anthropic-api` from the protected packaged policy.
-No API key is needed for account use. First-run setup defaults to provider mode
-with account authentication, shared state,
-ordinary Claude approvals, current workspace only and CA trust off.
-Accept defaults with Enter; invalid choices are requested again. Existing saved
-choices are offered for review on rerun, including a previously selected offline
-or mirror mode. Selecting `mirror` asks you to acknowledge that approved mirror
-upstreams can observe allowed request paths and timing, skips authentication
-assistance, and prepares the confined mirror service and private profile library.
-The managed launcher applies the saved network choice. Ordinary direct
-invocation with `CLAUDE_CONTAINER_NETWORK` unset or empty stops with setup
-guidance before runtime prerequisite checks, engine queries or state creation.
-Setup is never started automatically. An explicit empty network override on a
-managed invocation also receives this refusal; remove the override to use the
-saved choice. Offline and mirror modes cannot reach the Claude API.
+Run `--container-setup` for routine setup. Press Enter to accept a default.
 
-Offline, mirror and provider networking need a same-host Unix Podman service. Before
-the network question, setup checks, without changing
-anything, whether a service answers at `CONTAINER_HOST`, at the saved endpoint
-or at the default endpoint. It also checks whether a usable systemd user manager
-(`systemctl --user show-environment`) could start the user `podman.socket`.
+| Question | Default |
+| --- | --- |
+| Agent memory limit | `4g` |
+| Agent CPU limit | `2` |
+| Agent process limit | `512` |
+| Trust a host CA bundle? | `no` |
+| CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 
-In a Podman machine distribution on WSL both checks succeed only inside the
-PID and mount namespaces of the machine's systemd, where the Windows entry runs
-setup ([Windows with Podman machine](#windows-with-podman-machine)). In a plain
-`wsl.exe` shell of that distribution neither succeeds. When neither check
-succeeds, setup offers only unrestricted networking:
+Invalid budgets are asked again. On Windows and macOS, the CA file must be
+readable inside the Linux Podman Machine.
 
-- it explains why, and asks `Continue with unrestricted networking?`, which
-  defaults to no;
-- it saves the local engine as the launch endpoint;
-- it skips the endpoint question.
+Basic setup selects `provider` with Claude account authentication on a fresh
+installation. It defaults to shared state and the current workspace, enables
+`CLAUDE_YOLO` and uses machine-local defaults for omitted paths. On rerun it
+keeps applicable settings such as a saved provider authentication method and
+session lifetime, and offers the same budget and CA defaults. It prints
+authentication follow-up when needed.
 
-A saved offline mode is never changed silently: setup states that it cannot be
-kept and asks for the same confirmation. Declining ends setup without changes.
-To keep offline networking, make a service available first, then rerun setup:
+Run `--container-advanced-setup` to choose networking, account or API
+authentication, shared or isolated state, worktree scope, permission bypass,
+installation paths, the Podman endpoint, session lifetime and maintenance.
+Provider authentication selects the corresponding protected `anthropic-account`
+or `anthropic-api` policy. On a fresh installation, advanced setup offers
+provider/account, shared state and ordinary Claude approvals by default.
+It offers saved settings on rerun. Mirror mode prepares the confined mirror
+service and private profile library without provider authentication.
 
-- start a foreground `podman system service` with a private runtime directory;
-- or set `CONTAINER_HOST` to the `unix://` endpoint of an existing same-host
-  service.
+Basic setup checks explicit, saved and default Unix endpoints for a verified
+same-host rootless Podman service. If none works, start the service or set
+`CONTAINER_HOST` to its Unix endpoint before rerunning. On Windows and macOS,
+check the selected Podman Machine and its service. Advanced setup can offer to
+start the user socket with consent. If no service is reachable or startable,
+advanced setup offers unrestricted networking only after explicit confirmation.
 
-After the worktree question, setup asks for the agent budgets and lifetime:
-`Agent memory limit` (default `4g`), `Agent CPU limit` (default `2`),
-`Agent process limit` (default `512`) and `Session lifetime in seconds, 0
-disables` (default `0`). Invalid answers are explained and asked again; `0`,
-`-1`, `max` and unitless memory are rejected, so a budget cannot be disabled.
+The managed launcher uses the saved network choice unless overridden.
+An unset or empty effective `CLAUDE_CONTAINER_NETWORK` at entry requires setup
+guidance before runtime preflight. Offline and mirror modes cannot reach the
+Claude API.
+
 The setup plan lists the values. They are saved in schema 3 preferences and
 supplied by the managed launcher as `CLAUDE_CONTAINER_MEMORY_LIMIT`,
 `CLAUDE_CONTAINER_CPU_LIMIT`, `CLAUDE_CONTAINER_PIDS_LIMIT` and
@@ -136,17 +127,13 @@ Host/authority, shared-service routing and provider forwarding remain opaque;
 this does not guarantee exclusive access to Anthropic applications. Allowed
 services can still receive session data.
 
-Selecting provider mode prints a residual-exfiltration notice listing the hosts
-of each profile (`account: api.anthropic.com, platform.claude.com`;
-`api: api.anthropic.com`) and asks `Acknowledge that allowed provider hosts can
-receive data sent with foreign credentials? (yes/no)`. Destination binding cannot
-tell your credentials from attacker-supplied ones, so a prompt-injected agent can
-send workspace data to an allowed host with a foreign API key or account. Answering
-`no` returns to the network-mode question; no other mode is chosen for you. The
-acknowledgement is required on every setup run that selects provider mode,
-and is not saved. Only offline
-mode removes this channel; see
-[Residual exfiltration](network-contract.md#residual-exfiltration-to-allowed-services).
+On first use of provider mode, setup lists the allowed hosts and asks you to
+acknowledge that an allowed host can receive workspace data sent with foreign
+credentials. The mirror acknowledgement covers the visibility of allowed
+request paths and timing to approved upstreams. The two acknowledgements are
+recorded separately in the protected installation and shared by both commands.
+Declining ends basic setup or returns advanced setup to the network menu.
+See [Residual exfiltration](network-contract.md#residual-exfiltration-to-allowed-services).
 
 The candidate image and protected release must both implement
 `tls-clienthello-sni-v2`; missing/old enforcement identity fails readiness before
@@ -208,8 +195,7 @@ configuration; this command never starts an ordinary Claude session or grants
 maintenance. Help and unrestricted launches do not require a report.
 
 For the provider idle-channel fix, rerun setup from the updated reviewed checkout
-and explicitly approve maintenance and image refresh so both the runtime and
-proxy images contain the same updated multiplex receiver. Install the matching
+so both the runtime and proxy images contain the same updated multiplex receiver. Install the matching
 protected release and let normal qualification regenerate reports for its changed
 code and immutable image identities; an old report must not be copied or reused.
 The guard ABI and mux wire version remain unchanged. Relaunch existing sessions:
@@ -236,7 +222,7 @@ the saved endpoint is `local`, setup proposes `default` instead. TCP/SSH, named 
 remote engines remain unsupported. Bind/build paths must exist at their real
 absolute paths on that same Linux host, including when running from a container.
 
-When available, setup can run `systemctl --user enable --now podman.socket`
+When available, advanced setup can run `systemctl --user enable --now podman.socket`
 after separate confirmation. This persistent user-service change gives no
 session access to the socket. Without a working user manager, setup
 prints foreground `podman system service --time=0` instructions and stays
@@ -244,8 +230,9 @@ incomplete until an endpoint is verified. It does not leave a background daemon
 or repair an administrator-owned `/run` directory. A service enabled before
 later cancellation is reported and retained, since other clients may use it.
 
-Review the settings and image plan before approving preparation. A separate
-refresh question allows rebuilding prepared images/guard. Builds and pulls are
+Basic setup displays and applies the plan, refreshes the prepared images and
+recompiles the guard where applicable. Advanced setup offers separate refresh
+and apply questions. Builds and pulls are
 host maintenance: their network traffic, including build-time package downloads,
 is outside runtime egress filtering even when the chosen session mode is offline.
 Preparation needs outbound HTTPS (443) to the container registry (`docker.io`),
@@ -264,8 +251,8 @@ Every mode needs a runtime image; restricted modes also need the static guard
 and its digest manifest. Mirror and provider modes additionally need the
 immutable egress proxy image (including the protected mirror catalog and
 `network/.containerignore` inputs) and a private egress runtime directory;
-provider also needs the selected policy. Setup reuses inspected
-artifacts when suitable and prepares missing ones from the existing recipes.
+provider also needs the selected policy. Advanced setup can reuse suitable
+inspected artifacts and prepares missing ones from the existing recipes.
 Compiler tools are installed only in the pinned toolchain image. Compilation
 uses that immutable image without networking. Failed recipe/package acquisition
 does not change pins automatically; resolve the reported maintenance stage and
@@ -600,7 +587,8 @@ provide; otherwise setup stops with status 1 and says so. Inside those
 namespaces setup and the machine's service share one rootless user namespace,
 and the service check and the user manager work as on Linux.
 
-No Windows variable is forwarded to setup, except `WRAPPER_WINDOWS_SETUP=1`.
+The Windows entry marks setup with `WRAPPER_WINDOWS_SETUP=1` and passes a
+selected custom WSL installation path when configured.
 That marker makes setup leave out the Linux `PATH` guidance and the
 managed-command lines, and print that the Windows entry starts sessions; the
 entry then prints the exact command. The pending authentication steps are for
@@ -610,16 +598,15 @@ PowerShell too:
 - the API method asks to set `$env:ANTHROPIC_API_KEY = '...'` in PowerShell
   before `claude-container.ps1`. The entry forwards that variable by name.
 
-The account login that setup offers runs in the machine. Its credentials stay
+The optional account login offered by advanced setup runs in the machine. Its credentials stay
 in the machine user's Claude configuration (`~/.claude` in shared state mode),
 separate from Claude Code on Windows.
 
 `.\claude-container.ps1 --container-install` runs the same checks, copies
 the checkout's setup inputs and Windows scripts into
 `%LOCALAPPDATA%\Programs\claude-container`, adds that folder to the user
-`PATH`, and then runs setup from that copy. Later, `claude-container
---container-setup` also runs from the installed copy, so the checkout can be
-deleted.
+`PATH`, and then runs basic setup from that copy. Either setup command can
+run from the installed copy after the checkout is deleted.
 
 Setup then works as on Linux:
 
@@ -627,17 +614,17 @@ Setup then works as on Linux:
   the state go to the distribution's native storage, at the default paths
   above;
 - setup finds the machine's own service at
-  `/run/user/<uid>/podman/podman.sock`, so it offers provider, offline and
-  unrestricted networking, with provider and the account method as the default (see
-  [Choices and preparation](#choices-and-preparation));
+  `/run/user/<uid>/podman/podman.sock`. Basic setup selects provider mode and
+  uses the account method on a fresh install. Advanced setup offers all modes
+  (see [Choices and preparation](#choices-and-preparation));
 - host CA trust offers the machine's system bundle. On a network that
   intercepts TLS, that bundle contains the interception CA only after
   `podman machine set --import-native-ca` (Podman 6.0 or later), which fails
   while the machine runs: stop it first. Podman then imports the CAs that Windows trusts at every
   machine start and runs `update-ca-trust`. Run it before setup, then answer
-  yes to host CA trust and keep the proposed bundle; otherwise pulls, builds
-  and sessions fail certificate verification. The README section
-  [Trusting a host CA on Windows](../README.md#trusting-a-host-ca-on-windows)
+  yes to host CA trust and choose the imported bundle path inside the machine.
+  The Windows guide section
+  [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
   gives the commands;
 - the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
   enforced, and the process budget uses the process rlimit, as the launch

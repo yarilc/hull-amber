@@ -77,9 +77,11 @@ class SetupRuntime(unittest.TestCase):
 
     def answers(self, mode, ca=False):
         answers = [('Protected native installation directory', str(self.root)), ('Network mode', mode)]
-        if mode == 'mirror':
+        record = self.root / 'network-acknowledgements.json'
+        accepted = json.loads(record.read_text()) if record.exists() else []
+        if mode == 'mirror' and mode not in accepted:
             answers += [('Acknowledge that approved mirror upstreams', 'yes')]
-        if mode == 'provider':
+        if mode == 'provider' and mode not in accepted:
             answers += [('Acknowledge that allowed provider hosts', 'yes')]
         if mode not in ('offline', 'mirror'):
             answers += [('Authentication method', 'account')]
@@ -105,7 +107,7 @@ class SetupRuntime(unittest.TestCase):
         answers = self.answers(mode, ca=ca)
         if mode not in ('offline', 'mirror') and login_prompt:
             answers += [('Run Claude account login now?', 'no')]
-        return pty_run(['bash', str(source / 'claude-container.sh'), '--container-setup'],
+        return pty_run(['bash', str(source / 'claude-container.sh'), '--container-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def test_fresh_provider_new_terminal_rerun_offline_and_failed_update(self):
@@ -116,6 +118,8 @@ class SetupRuntime(unittest.TestCase):
         manual.write_text('preserve existing installation')
         code, output = self.setup_run('provider', ca=True)
         self.assertEqual(code, 0, output)
+        self.assertIn('Acknowledge that allowed provider hosts', output)
+        self.assertIn('Run Claude account login now?', output)
         self.assertEqual(self.root.stat().st_mode & 0o777, 0o755)
         self.assertEqual(manual.read_text(), 'preserve existing installation')
         self.assertIn('Sandbox: ready', output)
@@ -156,6 +160,7 @@ class SetupRuntime(unittest.TestCase):
         old_candidates = set(self.root.joinpath('releases').iterdir())
         code, output = self.setup_run('provider', source=old_source, login_prompt=False)
         self.assertNotEqual(code, 0, output)
+        self.assertNotIn('Acknowledge that allowed provider hosts', output)
         self.assertIn('setup incomplete', output)
         self.assertEqual((self.root / 'current').resolve(), release)
         self.assertEqual(report.read_bytes(), original_report)
@@ -166,6 +171,7 @@ class SetupRuntime(unittest.TestCase):
                 self.tags.add(line.split('Prepared runtime image tag: ', 1)[1].strip())
         code, output = self.setup_run('provider')
         self.assertEqual(code, 0, output)
+        self.assertNotIn('Acknowledge that allowed provider hosts', output)
         second = (self.root / 'current').resolve()
         self.assertNotEqual(release, second)
         self.assertEqual((second / 'network/bin/sandbox-egress-guard').read_bytes(), guard)

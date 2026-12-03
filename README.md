@@ -78,7 +78,8 @@ claude-container
 | Work inside a Git worktree (mounts parent directory) | `claude-container --container-git-worktree` |
 | Add or list host toolchains | `claude-container --container-toolchain add <recipe.json>` / `list` |
 | Add or list dependency mirror profiles | `claude-container --container-mirror add <profile.json>` / `list` |
-| Reconfigure settings or refresh after an update | `claude-container --container-setup` (Windows: `.\claude-container.ps1 --container-install`) |
+| Run basic setup or refresh after an update | `claude-container --container-setup` (Windows: `.\claude-container.ps1 --container-install`) |
+| Choose networking, paths and other setup options | `claude-container --container-advanced-setup` |
 | Show all options and environment variables | `claude-container --container-help` |
 
 ## Network Modes
@@ -171,4 +172,4 @@ editor, so `/memory` works inside the container.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `sandbox-container` `sandbox-ref-54`.
+Shared components and user guides adopted from `sandbox-container` `sandbox-ref-55`.
