@@ -3493,7 +3493,7 @@ Unavailable in the session:
 | Verification | `docs/validation.md` |
 
 Follow-up after closure:
-- With the release, on WSL and on the native Linux host: `bash tools/adoption-run.sh ../claude-container sandbox-ref-38 sandbox-ref-54` from `sandbox-container`, including the engine-image cases and setup with the engine's qualification. Pending.
+- With the release, on WSL and on the native Linux host: `bash tools/adoption-run.sh ../claude-container sandbox-ref-38 sandbox-ref-54` from `sandbox-container`, including the engine-image cases and setup with the engine's qualification. Pending. An operator session on the native Rocky 9 host passed on 2026-12-03 (below).
 - On Windows PowerShell 5.1: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`. Pending.
 - On Apple Silicon: setup and launch through the Darwin dispatch, with the `docs/macos.md` checklist. Point 1 and a provider session with the account method passed on 2026-12-03 (below); points 2 to 5 pending.
 - After the five adoptions: copy Claude's parity row into `sandbox-container` and the other wrappers. Pending.
@@ -3518,3 +3518,21 @@ Setup plan:
 | Denials | `downloads.claude.ai:443` and `github.com:443` were `policy-denied`, and the chat still worked. Claude Code 2.1.325 still attempts these two requests beside the provider controls set at startup; the policy blocks them as designed. A final `transport-closed` came from the session's end |
 
 Points 2 to 5 of the `docs/macos.md` checklist remain pending: pipes, resize and Ctrl+C; `--container-git-worktree`; offline and mirror qualification with mirror reads and denials; ARM64 toolchains and nested `systemd`.
+
+### Follow-up: Rocky 9 smoke test (2026-12-03)
+
+An operator ran guided setup and one session on the native Rocky 9 host (x86_64, rootless Podman with the `systemd` cgroup manager, without the `cpu` controller delegated). The session ran from a project directory on that host. The operator checkout was on `main` after this adoption.
+
+Setup plan:
+- `provider` mode with the `account` method (`anthropic-account`), YOLO on, shared state (`~/.claude`), the default endpoint, worktree mode off, no host CA trust;
+- the managed command `~/.local/bin/claude-container`, with its installation in `~/.local/lib/claude-container` and the private egress runtime in `~/.local/state/claude-egress`;
+- the runtime, toolchain and proxy images built by setup;
+- enforced agent budgets `memory` and `pids` (memory 4g, 512 processes). The CPU budget (2) is announced as not enforced, because the rootless engine does not delegate the `cpu` controller.
+
+| Check | Result |
+| --- | --- |
+| Setup with the managed command, then a session from a project directory | Passed |
+| Restricted session on the x86_64 guard | `status=locally-qualified`. The guard `1ccc4516…` (`filter=native-x86_64-v1`, `mux=2`) reported `enforced revision=abi3-seccomp-mux-v2 abi=6`. The launcher's earlier "Landlock ABI 6; query-only, enforcement unverified" line is its pre-check, before the guard enforces |
+| Provider session with the account method | The model answered through the proxy, with policy `anthropic-2026-11-08-v2` |
+| Session container engine | Started with the session (`<workspace>-engine-<session>`), under the session budgets |
+| Denials | `downloads.claude.ai:443` and `github.com:443` were `policy-denied` at startup, as on Apple Silicon. Later requests to `example.com:443`, `github.com:443`, `pypi.org:443` and `registry.npmjs.org:443` were `policy-denied` too, and the session went on. A final `transport-closed` came from the session's end |
