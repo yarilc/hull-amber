@@ -3495,5 +3495,26 @@ Unavailable in the session:
 Follow-up after closure:
 - With the release, on WSL and on the native Linux host: `bash tools/adoption-run.sh ../claude-container sandbox-ref-38 sandbox-ref-54` from `sandbox-container`, including the engine-image cases and setup with the engine's qualification. Pending.
 - On Windows PowerShell 5.1: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`. Pending.
-- On Apple Silicon with rootless libkrun: setup and launch through the Darwin dispatch, with the `docs/macos.md` checklist. Pending.
+- On Apple Silicon: setup and launch through the Darwin dispatch, with the `docs/macos.md` checklist. Point 1 and a provider session with the account method passed on 2026-12-03 (below); points 2 to 5 pending.
 - After the five adoptions: copy Claude's parity row into `sandbox-container` and the other wrappers. Pending.
+
+### Follow-up: Apple Silicon smoke test (2026-12-03)
+
+An operator ran guided setup and one session on an Apple Silicon Mac mini, through a rootless Podman Machine with a Fedora CoreOS guest (aarch64, SELinux enforcing). The session ran from a project directory on the Mac. The operator checkout was on `main` after this adoption.
+
+Setup plan:
+- `provider` mode with the `account` method (`anthropic-account`), YOLO on, shared state (`~/.claude` in the guest);
+- the macOS command `~/.local/bin/claude-container`, with its installed copy in `~/.local/lib/claude-container/current`;
+- the runtime, toolchain and proxy images built in the guest;
+- enforced agent budgets `cpu`, `memory` and `pids` (memory 4g, 2 CPUs, 512 processes);
+- `~/.claude` labeled `container_file_t:s0` for container use.
+
+| Check | Result |
+| --- | --- |
+| Checklist point 1: setup with the managed command, then a session from a project directory | Passed |
+| Restricted session on the aarch64 guard | `status=locally-qualified`. The guard `6fe13054…` (`filter=native-aarch64-v1`, `mux=2`) reported `enforced revision=abi3-seccomp-mux-v2 abi=10`. The launcher's earlier "Landlock ABI 10; query-only, enforcement unverified" line is its pre-check, before the guard enforces |
+| Provider session with the account method | Account login, then a short chat with Opus 5.5 through the proxy, with policy `anthropic-2026-11-08-v2` |
+| Session container engine | Started with the session (`<workspace>-engine-<session>`), under the session budgets |
+| Denials | `downloads.claude.ai:443` and `github.com:443` were `policy-denied`, and the chat still worked. Claude Code 2.1.325 still attempts these two requests beside the provider controls set at startup; the policy blocks them as designed. A final `transport-closed` came from the session's end |
+
+Points 2 to 5 of the `docs/macos.md` checklist remain pending: pipes, resize and Ctrl+C; `--container-git-worktree`; offline and mirror qualification with mirror reads and denials; ARM64 toolchains and nested `systemd`.
