@@ -3536,3 +3536,34 @@ Setup plan:
 | Provider session with the account method | The model answered through the proxy, with policy `anthropic-2026-11-08-v2` |
 | Session container engine | Started with the session (`<workspace>-engine-<session>`), under the session budgets |
 | Denials | `downloads.claude.ai:443` and `github.com:443` were `policy-denied` at startup, as on Apple Silicon. Later requests to `example.com:443`, `github.com:443`, `pypi.org:443` and `registry.npmjs.org:443` were `policy-denied` too, and the session went on. A final `transport-closed` came from the session's end |
+
+## Adoption of `sandbox-ref-55` (2026-12-03)
+
+Reference commit `22391588aaca1e6d65092c23850324059a534f8a`. The reference
+propagation tool updated `launcher/core.sh`, `launcher/macos/entry.py`,
+`launcher/macos/guest.py`, `launcher/windows/core.ps1`, `setup/launch.py`,
+`setup/setup.py`, `tests/test_macos_launcher.py`, `tests/test_setup.py` and
+`tests/windows/shim_tests.ps1`. All nine match the tagged bytes. The manifest
+and rendered guides were updated. The old tag name was resolved in a
+disposable reference clone at the commit pinned by the previous Claude
+manifest, `c712cd3b3eff0175f8ba767ebc940c52bdeb98f2`.
+
+Checklist map `tools/test-areas.json`, SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+The session ran Linux aarch64 with rootless Netavark and Podman client 4.3.1,
+server 6.2.0. Unit and wrapper PTY checks ran concurrently with private test
+storage. Runner attempts used the shared session engine sequentially.
+
+| Check | Result |
+| --- | --- |
+| `SANDBOX_TEST_TMPDIR=<private directory> SANDBOX_TEST_STATE_ROOT=<private directory> python3 -B -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | 47 passed. The protected-path case also passed with the native protected test directory supplied explicitly. |
+| `python3 -B -m unittest discover -s tests -p test_setup_wrapper.py -v` | 10 passed. Includes both setup entry points, Claude basic defaults and the first-use acknowledgement being skipped on rerun. |
+| Runtime setup answer sequences | Synthetic PTY argument check passed for advanced setup, pending notice selection, optional login and the provider, mirror, offline and unrestricted answer lists. |
+| `bash tests/run-runtime.sh --setup-runtime`, `--qualification`, `--wrapper`, default, `--network`, and `-k ca_mount` | Unavailable. The runtime image `localhost/claude-code:latest` was absent. All attempts exited 125 before tests started when `https://localhost/v2/` refused the connection. The guard toolchain image was also absent, and a pull of the pinned runtime base failed on registry DNS resolution. |
+| Static checks | Both Claude-owned Python test files compiled on Rocky Linux 9 Python 3.9.25. Bash syntax, generated Claude guide comparison, `git diff --check` and strict OpenSpec validation passed. |
+
+Follow-up after closure:
+
+- WSL and native Linux adoption runner using `tools/adoption-run.sh` from the reference repository.
+- Real setup and launch on an Apple Silicon rootless Podman Machine.
+- Windows PowerShell 5.1 validation using the reference `tools/windows-validate.ps1`.
