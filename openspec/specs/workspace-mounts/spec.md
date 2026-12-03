@@ -68,14 +68,14 @@ With the parent-directory option, Git commands in the container SHALL be able to
 - **THEN** Git resolves the shared metadata and lists the worktrees without errors caused by those paths being outside the workspace mount
 
 ### Requirement: Document parent-directory usage and access scope
-Wrapper help SHALL list `--container-git-worktree` and explain the parent mount. The README SHALL show usage from a worktree root, shell-mode composition, the mounted and initial paths, direct parent selection, writable sibling access, and the limitation for Git references outside that parent.
+Wrapper help SHALL list `--container-git-worktree` and explain the parent mount. `README.md` SHALL show concise worktree invocation, and the linked `docs/security.md` guide SHALL show usage from a worktree root, shell-mode composition, the mounted and initial paths, direct parent selection, writable sibling access, and the limitation for Git references outside that parent.
 
 #### Scenario: Read documented worktree usage
-- **WHEN** a user reads the README instructions for `--container-git-worktree`
-- **THEN** an example changes directory to `/path/to/root/main` and invokes the wrapper using an absolute script path or the documented alias
+- **WHEN** a user reads the worktree instructions in `README.md` and `docs/security.md`
+- **THEN** an example changes directory to `/path/to/root/main` and invokes the wrapper using its managed command or absolute path
 - **AND** the text explains that `/path/to/root` is mounted read/write while Claude starts in `/path/to/root/main`
 - **AND** it explains that sibling contents become writable, no Git root detection occurs, and references outside the parent are not exposed by this option
-- **AND** an example combines the option with `--container-shell`
+- **AND** an example shows shell-mode composition where applicable (`--container-shell` on agent wrappers, `-c` on the shell wrapper)
 
 #### Scenario: Discover the option in wrapper help
 - **WHEN** the caller runs `--container-help`

@@ -3414,3 +3414,86 @@ Reference evidence for the byte-identical shared files at `sandbox-ref-38`
 - On a Windows host (after running `.\claude-container.ps1 --container-install` / `--container-setup` with image refresh), from `sandbox-container`:
   - `.\tools\mirror-validate.ps1 -Checkout <the Windows claude-container checkout>` on Windows PowerShell 5.1 and PowerShell 7: pending.
   - Live Go smoke test in `provider` mode with `go-public` rev `2` (`GOSUMDB=sum.golang.org` intact): pending.
+
+## Adoption of `sandbox-ref-54`: 2026-12-03
+
+`sandbox-ref-54` is the release the operator picked for the wrappers' adoption. It covers `sandbox-ref-39` to `sandbox-ref-54`, and Claude is the first wrapper to adopt it, as the pilot. Copied from `sandbox-container` tag `sandbox-ref-54` (commit `c712cd3`, `c712cd3b3eff0175f8ba767ebc940c52bdeb98f2`) with `tools/propagate.py` (dry run, then `--apply`):
+- modified (36): `launcher/core.sh`, `launcher/engine/containers.conf`, `launcher/windows/core.ps1`, `network/Containerfile`, `network/README.md`, `network/agent_profile.py`, `network/build-guard.sh`, `network/control.py`, `network/guard-build.Containerfile`, `network/guard.c`, `network/guard_seccomp.h`, `network/mirror_policy.py`, `network/platform_check.py`, `network/proxy.py`, `network/qualification_peer.py`, `network/qualification_records.py`, `network/qualification_runtime.py`, `network/qualify.py`, `network/revisions.py`, `network/session.py`, `setup/common.py`, `setup/mirrors.py`, `setup/setup.py`, `setup/toolchains.py`, `tests/fake_podman.py`, `tests/test_alignment.py`, `tests/test_engine.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_mirror_profiles.py`, `tests/test_network_policy.py`, `tests/test_platform.py`, `tests/test_qualification.py`, `tests/test_session.py`, `tests/test_setup.py`, `tests/test_toolchains.py`;
+- added (3): `launcher/macos/entry.py`, `launcher/macos/guest.py`, `tests/test_macos_launcher.py`;
+- removed (12): `setup/mirror-catalog/al2023.json`, `setup/mirror-catalog/crates-io.json`, `setup/mirror-catalog/maven-central.json`, `setup/mirror-catalog/npm.json`, `setup/mirror-catalog/pypi.json`, `setup/mirror-catalog/rocky9.json`, `setup/toolchain-catalog/go.json`, `setup/toolchain-catalog/java21.json`, `setup/toolchain-catalog/maven3.9.json`, `setup/toolchain-catalog/node24.json`, `setup/toolchain-catalog/python3.13.json`, `setup/toolchain-catalog/rust.json`.
+
+The `tests/test_reference_copy.py` manifest moved to the tag. `docs/network-contract.md`: 2 references moved, 13 kept.
+
+Claude's own updates:
+- **`claude-container.sh`:** the reference entry's Darwin dispatch. The file equals the `sandbox-ref-54` reference entry with the wrapper's name.
+- **Rendered documentation:** `README.md` (1553 lines before, 174 now) and `docs/{linux,macos,mirrors,security,toolchains,windows}.md` are rendered from the reference templates. The Claude-specific facts the templates do not carry are in the new `agent/readme-notes.md`, which the rendered `README.md` includes as "Claude Notes". The section map is below.
+- **Narrow perimeter** (`docs/propagation.md` step 2 of the reference):
+  - `tests/run-runtime.sh --wrapper` runs `test_wrapper.py` only;
+  - `tests/test_network_runtime.py` keeps the five cases the reference's `docs/launcher-test-map.md` keeps for Claude, plus `test_provider_uses_real_proxy_and_cleans_resources`, which the shared `tests/test_guard.py` instantiates by name. It drops the other 18 reference-covered cases, the catalog case the map marks obsolete since `sandbox-ref-49`, and three helpers only they used;
+  - its installation copies every path of `qualification_records.SHARED_CODE`, which also fixes the missing `launcher/macos/guest.py`. The new `NetworkRuntimeInstallation` case checks that list;
+  - both runtime suites give the workspace a random suffix, and `RuntimeTests` sets `TMPDIR` to its native volume;
+  - `migration_notes()` of the reference's `tools/propagate.py` reports nothing left.
+- **`AGENTS.md`:** the macOS entry, the rendered documentation, no bundled catalog, the Apple Silicon aarch64 platform, and Testing Guidelines that follow the adoption checklist.
+- **`docs/network-contract.md`:** the offline-session row cites the reference's case.
+- **Specs:**
+  - 17 modified requirements take the `sandbox-ref-54` text with Claude's names;
+  - 19 are added, 7 of them in the new `macos-launcher` capability;
+  - 6 are merged line by line with Claude's own wording, and 1 is removed (the release catalog);
+  - "First-user setup and migration guidance" is reference-only and not ported;
+  - one added requirement inherits the reference's over-500-character warning under `--strict`.
+
+### Working session
+
+Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64, 4 CPUs and 7 GiB, network open. Session engine Podman 6.2.0 with the `cgroupfs` cgroup manager, reached at `tcp://127.0.0.1:2375`. Host Python 3.11.2 with Git, `docgen:1.0.0` (Python 3.12.3), Rocky 9 (Python 3.9.25).
+
+Images:
+- **`localhost/claude-code:latest`:** `bf5f1af962c2`, `build-inputs-hash` `7a2fb38f61cf06b2c8970ba0d629432982ba5ed5b0317cd134653956f1447ac3`, Claude Code 2.1.325. It was built in 244 s by `CLAUDE_CONTAINER_NETWORK=unrestricted CLAUDE_CONTAINER_MAINTENANCE=1 ./claude-container.sh --container-build`, run from a runner container on a copy of the checkout, as `tests/run-runtime.sh` reaches the engine. The launcher refuses the session's TCP endpoint.
+- **`localhost/claude-guard-toolchain:development`:** `41079716986b`, built from `network/guard-build.Containerfile` from the cache. It is identical to the reference's toolchain image.
+- **The engine image:** not built. This session cannot nest a rootless engine, and the reference's `sandbox-ref-54` record shows that its presence turns offline sessions into engine qualifications that fail here.
+
+Checklist from the plan (map sha256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`): the unit entry, then `--setup-runtime`, `--qualification`, `--wrapper`, the default mode and `--network`, all in full, because `network/agent_profile.py` changed in the range.
+
+| Check | Result |
+| --- | --- |
+| `python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` (host, private `SANDBOX_TEST_TMPDIR`) | 47 tests, OK, 1 skip (`native protected ancestors required; set SANDBOX_TEST_STATE_ROOT`) |
+| Unit discovery in Docgen | 678 tests in 605 s, 65 skips. Its 3 errors are `git` missing from the image (`test_alignment.LineEndings` twice, `test_reference_copy.test_sibling_checkout_at_the_reference_tag_matches`); those 3 pass on the host |
+| `bash tests/run-runtime.sh --wrapper` | 9 tests, OK, in 25 s; no `test_launcher` case runs |
+| `bash tests/run-runtime.sh --qualification` | In parallel: 48 tests, 2 failures on bounded engine calls (`podman rm` timed out after 4 s; `cannot query Podman`). Alone, both passed (2 tests in 103 s) |
+| `bash tests/run-runtime.sh` (default) | In parallel: 19 tests, 3 failures on bounded engine queries (`cannot query the rootless cgroup controllers`, `cannot query Podman`), 1 skip (`SessionEngineTests`: no engine image). Alone, `test_ca_mount_and_environment` and both subtests of `test_effective_hardening_and_budgets_in_every_unrestricted_variant` passed (2 tests in 30 s). No `statfs` error: the `TMPDIR` change holds |
+| `bash tests/run-runtime.sh --network` | In parallel: 7 tests. `test_actual_claude_bash_tool_with_synthetic_messages_api` passed (Claude Code 2.1.325 against the synthetic Messages API through the production proxy), and so did the leftover delegation, the real proxy lifecycle, the TLS destination binding and the installation case. Two failed on the load: the invocation fixture build timed out after 60 s, and `cannot inspect image`. Alone, `test_guarded_arguments_stdin_status_and_tty_both_state_modes` and `test_cli_permission_modes_and_optional_controls_both_state_modes` passed (2 tests in 232 s) |
+| `bash tests/run-runtime.sh --setup-runtime` | `test_unrestricted_fresh_setup_and_shell` passed. `test_fresh_provider_new_terminal_rerun_offline_and_failed_update` hit a PTY prompt timeout in parallel, while setup pulled the engine base. Alone it built the images and stopped at `the qualification container engine did not answer as a rootless engine`: unavailable in the session |
+| Static checks | `git diff --check`, `bash -n` (entry, agent part, core, runner), `bash ../sandbox-container/tools/shellcheck.sh .`, `render_docs.py --target . --tag sandbox-ref-54 --check`, the Python 3.9 compile of the two changed suites, and `openspec validate adopt-sandbox-ref-54` passed |
+
+Parallel load: two waves on the session engine, each mode on a Haiku subagent: `--qualification`, `--network` and the default mode, then `--wrapper` and `--setup-runtime`. Each report was checked against its log. Every failure attributed to the load was rerun alone, one mode at a time, and both results are above. The candidate tags an interrupted setup case left (`:setup-62af68e1…`) and the re-pulled engine base were removed afterwards.
+
+Unavailable in the session:
+- the engine image and its cases (`SessionEngineTests`);
+- setup with the engine's qualification (the provider setup case);
+- `bash ../sandbox-container/tools/powershell.sh .` (the pinned PowerShell image is not prepared);
+- budget enforcement (the `cgroupfs` engine applies no cgroup limits).
+
+### README section map
+
+| Old section | Where its content lives |
+| --- | --- |
+| Enable rootless Podman on the host; Enable the launch service (with and without systemd, verification) | `docs/linux.md` |
+| Network modes and protected installation | `README.md` "Network Modes" and its authentication table; `docs/setup.md`; `docs/network-contract.md`; Claude's provider controls and key forwarding in "Claude Notes" |
+| Residual exfiltration to allowed services | `README.md` provider-mode limit; `docs/network-contract.md` |
+| Usage | `README.md` "Everyday Usage"; `docs/linux.md` (naming, signals, forwarded variables); CLI forwarding and `CLAUDE_YOLO` in "Claude Notes" |
+| Container tests | `docs/toolchains.md` (session container engine) |
+| Using Git worktrees | `docs/security.md` |
+| Trusting a host CA (Linux and Windows) | `docs/mirrors.md`, `docs/windows.md` |
+| Windows with Podman machine; Toolchains on Windows; Install as a command | `docs/windows.md` |
+| Mounts, identity, and persistence; Optional isolated home | `docs/security.md` |
+| Authority and security policies; Agent hardening, budgets and lifetime; Standard security policies | `docs/security.md`; the YOLO details in "Claude Notes" |
+| Included tools | `docs/security.md` "Included Tools & Image Pinning"; Claude's pin and `/memory` in "Claude Notes" |
+| Toolchains; Managing the library; Recipes | `docs/toolchains.md`; Claude's protected variables in "Claude Notes" |
+| Telling the agent | "Claude Notes" (`CLAUDE.md` line) |
+| Shared sandbox components and the agent profile | `AGENTS.md`; the reference's `docs/propagation.md` |
+| Verification | `docs/validation.md` |
+
+Follow-up after closure:
+- With the release, on WSL and on the native Linux host: `bash tools/adoption-run.sh ../claude-container sandbox-ref-38 sandbox-ref-54` from `sandbox-container`, including the engine-image cases and setup with the engine's qualification. Pending.
+- On Windows PowerShell 5.1: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`. Pending.
+- On Apple Silicon with rootless libkrun: setup and launch through the Darwin dispatch, with the `docs/macos.md` checklist. Pending.
+- After the five adoptions: copy Claude's parity row into `sandbox-container` and the other wrappers. Pending.
