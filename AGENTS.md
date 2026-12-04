@@ -15,7 +15,9 @@ Claude Code:
   wrapper: it runs the shared shim `launcher/windows/core.ps1`, which starts
   the managed installation inside a Podman machine's WSL distribution through
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
-  systemd namespaces through `launcher/windows/enter.sh`. Windows supports
+  systemd namespaces through `launcher/windows/enter.sh`. The shim manages the
+  dedicated `sandboxes` machine and verifies the Windows host sandbox directory
+  before forwarding it into WSL. Windows supports
   every network mode that setup prepared; see `docs/windows.md`.
 - The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
   `launcher/macos/guest.py` stages setup inputs and enters the protected
@@ -26,6 +28,9 @@ Claude Code:
   without editing it. The Mac launcher and its installed copy, the command,
   connection state and private guest files must stay outside the effective
   writable project scope.
+- The desktop entries share the dedicated `sandboxes` machine across wrappers
+  and hold a session lock through managed qualification and launch. The last
+  exiting wrapper stops the machine. Podman Machine commands use detached stdin.
 - `Containerfile` defines the Claude Code runtime image and its shell/tooling
   baseline, including `nano` with `EDITOR` and `VISUAL` set to it. The image
   disables nano's history log in `/etc/nanorc`, because the home directory is
@@ -160,8 +165,8 @@ compatibility. Never disable policy or accept an unavailable required control.
 Keep shared platform rules in protected code and validate qualification reports
 against current boot, engine/backend/security, code/images, policy/profile, CA
 and hardening. Unobservable active LSM identity requires requalification each
-launch. Distinguish locally-qualified installations from exact release-measured
-evidence; no exhaustive distribution matrix is required or implied.
+launch. Managed launches run the fixed gate when current evidence is missing.
+Distinguish locally-qualified installations from exact release-measured evidence.
 
 ## Coding Style & Naming Conventions
 
@@ -346,7 +351,9 @@ Host CA trust is opt-in. Mount only the selected CA bundle file, read-only, at
 (`/etc/ssl/certs/`), and never make it writable from the container.
 
 Keep `~/.claude`/`CLAUDE_CONFIG_DIR` and shared host OpenSpec configuration as
-the default. Nonempty `CLAUDE_CONTAINER_STATE_DIR` selects an isolated writable
+the native Linux defaults. On managed macOS and Windows launches, use the
+verified host sandbox root for default Claude state and OpenSpec
+configuration. Nonempty `CLAUDE_CONTAINER_STATE_DIR` selects an isolated writable
 home and conflicts with nonempty host `CLAUDE_CONFIG_DIR`. Create private state,
 validate ownership/access/modes, and reject isolated configuration paths escaping
 that home. Do not recursively repair permissions or import credentials. Keep
