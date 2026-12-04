@@ -48,6 +48,12 @@ elif request['op'] == 'basic':
     setup.verify_engine = lambda *args: None
     setup.prepare_artifacts = prepare
     setup.smoke = lambda *args: None
+    if 'ca_bundle' in request:
+        setup.system_ca_bundle = lambda: request['ca_bundle']
+    if request.get('fail_smoke'):
+        def fail_smoke(*args):
+            raise setup.SetupError('synthetic candidate smoke failure')
+        setup.smoke = fail_smoke
     setup.reverify_toolchains = lambda *args: None
     setup.main(advanced=False)
 else:
@@ -201,6 +207,58 @@ class SetupWrapperTests(unittest.TestCase):
                 self.assertFalse(value['trust_ca'])
                 self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']),
                                  ('4g', '2', '512'))
+
+    def test_podman_setup_recovers_api_preferences_and_uses_host_ca_choice(self):
+        installation = self.home / '.local/lib' / PROFILE.name
+        # The saved worktree mode mounts the project's parent.
+        project = self.workspace / 'worktree'
+        project.mkdir()
+        host_root = self.base / 'sandboxes'
+        wrapper_data = host_root / PROFILE.name
+        host_root.mkdir(mode=0o700)
+        wrapper_data.mkdir(mode=0o700)
+        preferences = wrapper_data / 'preferences.json'
+        preferences.write_text(json.dumps({
+            'schema_version': 1, 'wrapper': PROFILE.name, 'network': 'provider', 'auth': 'api',
+            'state_mode': 'isolated', 'yolo': False, 'worktree': True, 'trust_ca': False,
+            'memory_limit': '8g', 'cpu_limit': '3', 'pids_limit': '1024', 'run_timeout': '30',
+        }))
+        preferences.chmod(0o600)
+        bundle = self.base / 'guest-ca.crt'
+        bundle.write_text('synthetic guest CA bundle')
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root), 'WRAPPER_HOST_CA_TRUST': '1'}
+        questions = [('Agent memory limit', ''), ('Agent CPU limit', ''), ('Agent process limit', '')]
+        acknowledgement = 'Acknowledge that allowed provider hosts'
+        prefix = [sys.executable, '-I', '-c', HARNESS, str(ROOT)]
+        request = {'op': 'basic', 'ca_bundle': str(bundle)}
+
+        code, output = pty_run(prefix + [json.dumps(request)], env, project,
+                               [(acknowledgement, 'yes'), *questions])
+        self.assertEqual(code, 0, output)
+        self.assertIn('Loaded portable wrapper preferences', output)
+        self.assertIn('protected profile: anthropic-api', output)
+        self.assertIn('Host CA trust (from Podman Machine setup): enabled.', output)
+        self.assertNotIn('Trust a host CA bundle?', output)
+        self.assertNotIn('CA bundle file', output)
+        current = (installation / 'current').resolve(strict=True)
+        value = json.loads((current / 'setup.json').read_text())
+        self.assertEqual((value['auth'], value['state_dir'], value['worktree'], value['run_timeout']),
+                         ('api', str(wrapper_data / 'state'), True, '30'))
+        self.assertEqual((value['memory_limit'], value['cpu_limit'], value['pids_limit']), ('4g', '2', '512'))
+        self.assertEqual((value['trust_ca'], value['ca_bundle']), (True, str(bundle)))
+        saved = preferences.read_bytes()
+        self.assertEqual(json.loads(saved)['auth'], 'api')
+        self.assertNotIn(b'ca_bundle', saved)
+        releases = set((installation / 'releases').iterdir())
+
+        code, output = pty_run(prefix + [json.dumps(request | {'fail_smoke': True})],
+                               env, project, questions)
+        self.assertEqual(code, 1, output)
+        self.assertIn('synthetic candidate smoke failure', output)
+        self.assertNotIn(acknowledgement, output)
+        self.assertEqual((installation / 'current').resolve(), current)
+        self.assertEqual(set((installation / 'releases').iterdir()), releases)
+        self.assertEqual(preferences.read_bytes(), saved)
 
     def test_pty_questionnaire_before_invalid_provider_runtime_and_missing_image(self):
         env = self.env | {name('NETWORK'): 'provider', 'SETUP_TEST_MISSING': '1',

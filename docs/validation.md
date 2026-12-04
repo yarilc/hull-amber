@@ -3567,3 +3567,44 @@ Follow-up after closure:
 - WSL and native Linux adoption runner using `tools/adoption-run.sh` from the reference repository.
 - Real setup and launch on an Apple Silicon rootless Podman Machine.
 - Windows PowerShell 5.1 validation using the reference `tools/windows-validate.ps1`.
+
+## Adoption of `sandbox-ref-56` (2026-12-04)
+
+The reference propagation tool updated 24 shared files and added
+`launcher/macos/machine.py` and `launcher/windows/machine.ps1`. The manifest
+pins reference commit `f364e6913959053be1238eef54938b0b708aeb15`. The generated
+guides match the tagged renderer. The propagation checklist uses
+`tools/test-areas.json` with SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+
+Independent host checks ran concurrently with private test directories. The five
+runtime attempts ran sequentially against the shared rootless Linux aarch64
+engine. Podman reported client 4.3.1 and server 6.2.0 with `crun`.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest -v tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_setup_wrapper tests.test_network_runtime.NetworkRuntimeInstallation` with `SANDBOX_TEST_TMPDIR` set to private storage | 58 passed, one skipped. The skipped protected-path case passed separately with `SANDBOX_TEST_STATE_ROOT` set to a private directory under protected ancestors. |
+| Claude setup wrapper fixtures | Basic provider/account defaults, one-time acknowledgement, saved API and advanced options, host CA selection, default budgets, activation, and preservation of the prior release after a failed candidate smoke test passed. |
+| Qualification with simulated Podman responses | The adopted gate created and reused distinct reports for the Claude account and API profiles. The simulated API gate failure left the existing account report unchanged and produced no API report. The live acceptance case also covers piped application input after qualification. |
+| `bash tests/run-runtime.sh` with `--setup-runtime`, `--qualification`, `--wrapper`, no options, and `--network` | Each invocation exited 125 before test discovery. `localhost/claude-code:latest` was absent and the registry connection at `https://localhost/v2/` was refused. `localhost/claude-guard-toolchain:development` was also absent, and the pinned base pull failed on registry DNS resolution. |
+| Static checks | Tagged guide comparison, Bash syntax, compilation of both Claude setup test modules, strict OpenSpec validation and `git diff --check` passed. |
+
+### Follow-up: macOS smoke test (2026-12-04)
+
+The operator reported a successful `--container-setup` and first launch on
+macOS. Claude Code opened and the operator exchanged a few
+messages with the model. Configuration was saved under
+`${HOME}/.config/sandboxes/claude-container/config`, and the Podman Machine
+stopped when the session exited.
+
+First launch took an acceptable amount of time, with an initial wait that felt
+silent. A possible follow-up is to print a short status message on stderr just
+before starting a stopped Podman Machine. The macOS launcher captures Podman's
+startup output, and the managed qualification gate already announces when it
+begins a qualification run.
+
+The overlapping-session check and the toolchain restoration and machine
+recreation checks remain pending on macOS. The post-adoption Claude checks on
+WSL, native Linux and Windows also remain pending. The source repository's
+`docs/validation.md` records the macOS and Windows smoke tests for the tagged
+reference launcher.

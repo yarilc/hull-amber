@@ -5,12 +5,13 @@ The [archived change](../openspec/changes/archive/2026-11-07-add-interactive-con
 retains the design, completed tasks and delta specifications.
 
 Setup is the mandatory first step for new users. Run
-`bash ./claude-container.sh --container-setup` from a reviewed checkout,
-as the non-root Linux/WSL user who will use the sandbox. Podman and its rootless
-dependencies must already be installed. Host Python 3, Bash and GNU coreutils
-are also required. Setup needs terminal stdin/stdout; redirected answers and
-combinations with launch flags or Claude arguments are rejected. Help is always
-available through `--container-help` without loading preferences or using Podman.
+`./claude-container.sh --container-setup` from a reviewed checkout on Linux or
+macOS, or `.\claude-container.ps1 --container-setup` from PowerShell on Windows.
+Guest setup runs as the non-root user who will use the sandbox. Install Podman,
+its rootless dependencies, host Python 3, Bash and GNU coreutils in the
+environment that runs setup. Setup requires a terminal and a standalone setup
+command. `--container-help` remains available without loading preferences or
+starting a sandbox machine.
 
 ## Choices and preparation
 
@@ -24,8 +25,10 @@ Run `--container-setup` for routine setup. Press Enter to accept a default.
 | Trust a host CA bundle? | `no` |
 | CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 
-Invalid budgets are asked again. On Windows and macOS, the CA file must be
-readable inside the Linux Podman Machine.
+Invalid budgets are asked again. On Windows and macOS, the entry asks about
+importing host CAs before guest setup. Basic setup uses that answer and selects
+the imported Linux bundle automatically when enabled. Advanced setup can use a
+custom bundle readable inside the Podman Machine.
 
 Basic setup selects `provider` with Claude account authentication on a fresh
 installation. It defaults to shared state and the current workspace, enables
@@ -51,17 +54,17 @@ start the user socket with consent. If no service is reachable or startable,
 advanced setup offers unrestricted networking only after explicit confirmation.
 
 The managed launcher uses the saved network choice unless overridden.
-An unset or empty effective `CLAUDE_CONTAINER_NETWORK` at entry requires setup
-guidance before runtime preflight. Offline and mirror modes cannot reach the
-Claude API.
+An unset or empty effective `CLAUDE_CONTAINER_NETWORK` selects `provider` and
+requires the protected provider installation. Offline and mirror modes cannot
+reach the Claude API.
 
 The setup plan lists the values. They are saved in schema 3 preferences and
 supplied by the managed launcher as `CLAUDE_CONTAINER_MEMORY_LIMIT`,
 `CLAUDE_CONTAINER_CPU_LIMIT`, `CLAUDE_CONTAINER_PIDS_LIMIT` and
-`CLAUDE_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
-qualification use the saved values. To change a budget, rerun setup; an
-exported different value makes restricted launches stop until
-`--container-qualify` is run with the same environment. Preferences saved by an
+`CLAUDE_CONTAINER_RUN_TIMEOUT` unless those are exported. Setup smoke and
+qualification use the saved values. An exported value overrides the saved value
+for that invocation. Managed restricted launches qualify the effective settings
+when matching evidence is unavailable. Preferences saved by an
 earlier release are upgraded: schema 1 gets the default budgets proposed, and
 schema 1 and 2 lose the removed host Podman delegation settings. Saved
 preferences that still enable delegation stop every managed launch with
@@ -91,11 +94,11 @@ shared launcher core `launcher/core.sh` or the agent part `agent/launcher.sh`
 invalidates the old qualification identity. Existing activation and
 last-working-release rollback remain unchanged.
 
-The toolchain library (`add-toolchain-library`) changes the wrapper and adds
-`setup/toolchains.py` to the installed and qualified code, so rerun
-`--container-setup` after upgrading. Setup does not manage toolchains: the
-operator adds them with `--container-toolchain`, and every session mounts the
-library read-only at `/toolchains` (see the README "Toolchains" section).
+Rerun `--container-setup` after upgrading the toolchain support in the installed
+release. Add toolchains with `--container-toolchain`. Sessions mount the
+library read-only at `/toolchains`. With a host sandbox directory active,
+setup offers to restore saved recipes that are missing from the guest library
+after activating the release. You can also use `--container-toolchain restore`.
 `--container-toolchain add` pulls digest-pinned images and downloads
 SHA-256-pinned archives without maintenance consent, because it runs no code
 while fetching; it never builds an image, and image builds keep requiring
@@ -189,10 +192,12 @@ Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
-Existing managed installations must rerun setup. Manually prepared installations
-can invoke `--container-qualify` alone with their existing explicit environment
-configuration; this command never starts an ordinary Claude session or grants
-maintenance. Help and unrestricted launches do not require a report.
+Rerun setup from the updated checkout to deploy automatic qualification to an
+existing installation. The installed command runs the fixed gate before starting
+Claude if current evidence is missing, including after a guest reboot. That
+first launch can take longer and shows qualification progress.
+`--container-qualify` remains available for diagnostics and manually prepared
+installations. Help and unrestricted launches do not require a report.
 
 For the provider idle-channel fix, rerun setup from the updated reviewed checkout
 so both the runtime and proxy images contain the same updated multiplex receiver. Install the matching
@@ -206,10 +211,10 @@ uses the retained last-working release and its normal qualification checks;
 the previous receiver still has the five-minute inactivity defect.
 
 Reports bind kernel/boot, ABI, engine/backend/security artifacts, protected code,
-immutable images, selected policy/profile, CA trust and hardening. Relevant changes
-require requalification. Unobservable active LSM policy state forces a new gate
-each ordinary launch rather than unsafe reuse. Missing/stale/unsafe reports and
-unavailable required controls block launch; permissions are not repaired.
+immutable images, selected policy/profile, CA trust and hardening. Managed
+launches qualify changes to those inputs before starting Claude. Unobservable
+active LSM policy state forces a new gate on each ordinary launch.
+Unsafe reports and failed or unavailable controls block startup.
 Setup distinguishes `locally-qualified` from an exact `release-measured` record.
 Local success is not a claim about every native distribution, LSM or auth flow.
 
@@ -242,8 +247,8 @@ over verified HTTPS, so hosts that block plain HTTP can still build. On networks
 that intercept TLS, answer yes to host CA trust and select a bundle containing the
 interception CA: setup passes it to the runtime image and guard toolchain builds
 as a non-persisted build secret. Without it, such builds fail with a certificate verification error.
-On Windows, the Podman machine must first import the Windows CAs
-([Windows with Podman machine](#windows-with-podman-machine)).
+On Windows and macOS, enable host CA import in the desktop setup so the Podman
+Machine provides the imported bundle to guest setup.
 Consent grants exact maintenance authorization only to these preparation
 commands. It is not saved or enabled for subsequent ordinary launches.
 
@@ -406,16 +411,18 @@ small approved module index when the first prefix is a broad host or org prefix:
 
 ## Managed installation and launch
 
-Default paths:
+Default native Linux paths (in the guest when using Podman Machine):
 
 - Installation: `$HOME/.local/lib/claude-container` on native Linux storage.
 - Command: `$HOME/.local/bin/claude-container`.
 - Egress state: `$HOME/.local/state/claude-egress`.
 - Optional fresh isolated home: `$HOME/.local/share/claude-container/home`.
 
-Source may be on a Windows mount; installation, private state and executable
-guard output need permission-enforcing native storage with protected ancestors.
-Setup copies an explicit input manifest, never a whole checkout or credentials.
+The source may be on a Windows mount. Installation and executable guard output
+need native Linux storage with protected ancestors. On the desktop launchers,
+the verified [host sandbox directory](#macos-and-windows-with-podman-machine)
+supplies the default private state paths. Setup copies the files in its input
+manifest.
 
 Every manifest input must have LF line endings. Bash cannot run a script with
 CRLF line endings. Setup refuses an input that contains a carriage return,
@@ -441,7 +448,9 @@ or inaccessible existing roots are diagnosed before maintenance confirmation.
 
 The configuration directory, or the isolated state directory, must belong to
 the caller, permit read/write/traverse access and deny all group/other
-permissions. Whether shared directories (the profile's `native.shared_dirs`;
+permissions. For state on a Windows drive, the Windows entry verifies private
+NTFS access before the guest admits it under the host sandbox root. Whether
+shared directories (the profile's `native.shared_dirs`;
 for Claude `~/.config/openspec`) must also be private depends on the optional
 profile field `native.private_shared_dirs`:
 
@@ -542,101 +551,61 @@ If rolling back across a command-path or dispatcher-protocol change, restore
 the matching command/configuration as well; changing only `current` does not
 recreate a retired command or adapt an older launch helper's interface.
 
-## Windows with Podman machine
+## macOS and Windows with Podman Machine
 
-On Windows, setup runs from the checkout through the PowerShell entry, in an
-interactive window:
+The desktop launchers use the dedicated rootless `sandboxes` Podman Machine
+by default. Setup creates it if missing. The first wrapper invocation starts
+the stopped machine, concurrent wrappers share it, and the last session stops
+it. If another Podman Machine is running, stop it before using the dedicated
+one. The host command and guest setup retain access to the terminal throughout.
 
-```powershell
-.\claude-container.ps1 --container-setup
-```
+| Host | Setup command from the checkout | Host sandbox data root |
+| --- | --- | --- |
+| macOS | `./claude-container.sh --container-setup` | `~/.config/sandboxes` |
+| Windows | `.\claude-container.ps1 --container-setup` | `%USERPROFILE%\.config\sandboxes` |
 
-The entry first checks these things, and stops with status 1 when one fails:
+In shared mode, `claude-container/config/` under that root is mounted at
+`/claude-home/.claude`. The isolated mode mounts `claude-container/state/`
+at `/claude-home`. Shared OpenSpec configuration and mirror profiles live
+under `shared/`. The host also stores portable, non-secret setup defaults in
+`claude-container/preferences.json` and normalized toolchain recipes in
+`shared/toolchains/`. macOS shares the data through `virtiofs` at the
+same absolute path. Windows verifies the user-only NTFS ACL and path before
+mapping the directory into WSL through `drvfs`.
 
-- `claude-container.sh`, `launcher/core.sh`, `agent/launcher.sh` and
-  `launcher/windows/enter.sh` have LF line endings; the message names the
-  first file with CRLF and the command above;
-- the WSL distribution is registered: `podman-machine-default`, or
-  `CLAUDE_CONTAINER_WSL_DISTRO`;
-- the distribution is running: start the machine with Podman Desktop or
-  `podman machine start`. The entry never starts it with `wsl.exe`;
-- the user's runtime directory `/run/user/<uid>` exists and is writable in the
-  distribution. Podman creates it when it starts the machine. A distribution
-  that `wsl.exe` alone started lacks it, and no `podman` command works there
-  (status 125). Run `wsl --terminate podman-machine-default`, then start the
-  machine with Podman.
+The release, qualification reports, images, extracted toolchains and toolchain
+OCI store live on the machine's native Linux storage. After recreating the
+machine, rerun setup to prepare these assets and reuse the host preferences,
+configuration and mirror profiles. Setup offers to restore missing saved
+toolchains after activation.
 
-It then runs `bash claude-container.sh --container-setup` inside that
-distribution as its user (`user`, or `CLAUDE_CONTAINER_WSL_USER`), starting in
-the checkout's drive mount, for example `/mnt/c/Work/claude-container`.
+### Windows setup and install
 
-Setup runs through the checkout's `launcher/windows/enter.sh`. The machine runs
-systemd, its user manager and the Podman service in PID and mount namespaces
-of their own; its login shells enter them with `/usr/local/bin/enterns`.
-The helper enters them the same way:
+Use an LF checkout on a Windows drive and run setup in an interactive
+PowerShell terminal. The Windows entry discovers the machine's WSL
+distribution and non-root user through Podman. Set
+`CLAUDE_CONTAINER_WINDOWS_MACHINE` to select another machine,
+`CLAUDE_CONTAINER_WSL_DISTRO` or `CLAUDE_CONTAINER_WSL_USER` for an
+explicit guest selection, and `CLAUDE_CONTAINER_WSL_INSTALLATION` for
+a custom native Linux installation path. WSL manages VM resources and drives.
 
-- `sudo -n nsenter --target <systemd> --mount --pid`, then `sudo -n -u <user>`
-  back to the user;
-- the environment crosses `sudo` in a private file under `/run/user/<uid>`,
-  which the inner part reads and removes;
-- the working directory, the terminal and the exit status stay;
-- `XDG_RUNTIME_DIR` becomes `/run/user/<uid>`.
+Setup and launch run inside the machine's systemd namespaces with its rootless
+Podman service. If a distribution started through `wsl.exe` alone lacks its
+user runtime directory, terminate that distribution with
+`wsl --terminate <distro>` and retry through the wrapper. The machine's
+Linux user needs passwordless `sudo` to enter those namespaces.
 
-The machine's user needs `sudo` without a password, which Podman machines
-provide; otherwise setup stops with status 1 and says so. Inside those
-namespaces setup and the machine's service share one rootless user namespace,
-and the service check and the user manager work as on Linux.
+`--container-install` copies the required files to
+`%LOCALAPPDATA%\Programs\claude-container`, adds it to the user
+`PATH` and runs basic setup from that copy. The installed command also
+accepts `--container-advanced-setup`. Start `claude-container` from a
+project in a new PowerShell terminal. If you postponed account login, run
+`claude-container auth login --claudeai`. For the API method, set
+`$env:ANTHROPIC_API_KEY` before invoking the managed command.
 
-The Windows entry marks setup with `WRAPPER_WINDOWS_SETUP=1` and passes a
-selected custom WSL installation path when configured.
-That marker makes setup leave out the Linux `PATH` guidance and the
-managed-command lines, and print that the Windows entry starts sessions; the
-entry then prints the exact command. The pending authentication steps are for
-PowerShell too:
-
-- a postponed account login is `claude-container.ps1 auth login --claudeai`;
-- the API method asks to set `$env:ANTHROPIC_API_KEY = '...'` in PowerShell
-  before `claude-container.ps1`. The entry forwards that variable by name.
-
-The optional account login offered by advanced setup runs in the machine. Its credentials stay
-in the machine user's Claude configuration (`~/.claude` in shared state mode),
-separate from Claude Code on Windows.
-
-`.\claude-container.ps1 --container-install` runs the same checks, copies
-the checkout's setup inputs and Windows scripts into
-`%LOCALAPPDATA%\Programs\claude-container`, adds that folder to the user
-`PATH`, and then runs basic setup from that copy. Either setup command can
-run from the installed copy after the checkout is deleted.
-
-Setup then works as on Linux:
-
-- the checkout on drvfs is only the source; the installation, the command and
-  the state go to the distribution's native storage, at the default paths
-  above;
-- setup finds the machine's own service at
-  `/run/user/<uid>/podman/podman.sock`. Basic setup selects provider mode and
-  uses the account method on a fresh install. Advanced setup offers all modes
-  (see [Choices and preparation](#choices-and-preparation));
-- host CA trust offers the machine's system bundle. On a network that
-  intercepts TLS, that bundle contains the interception CA only after
-  `podman machine set --import-native-ca` (Podman 6.0 or later), which fails
-  while the machine runs: stop it first. Podman then imports the CAs that Windows trusts at every
-  machine start and runs `update-ca-trust`. Run it before setup, then answer
-  yes to host CA trust and choose the imported bundle path inside the machine.
-  The Windows guide section
-  [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
-  gives the commands;
-- the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
-  enforced, and the process budget uses the process rlimit, as the launch
-  notices state;
-- the images are built by the machine's engine.
-
-After a successful setup the entry says to start sessions with
-`claude-container.ps1` from a project directory. A launch looks for the
-installation at `~/.local/lib/claude-container` in the distribution. When
-setup installed it elsewhere, set `CLAUDE_CONTAINER_WSL_INSTALLATION` to that
-absolute path. When the machine is recreated, the installation is gone, and a
-launch asks to rerun setup.
+See [the Windows guide](windows.md) for setup, machine selection, host CA
+import, and ACL diagnostics. See [the macOS guide](macos.md) for Apple Silicon
+requirements, machine resources and volume sharing.
 
 ## Readiness and authentication
 

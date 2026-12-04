@@ -5,7 +5,7 @@
 
 ## Quick Start
 
-Clone this repository **outside** your project directories, then follow your platform below.
+Clone this repository **outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
 
 ### Linux / WSL
 
@@ -26,22 +26,10 @@ claude-container
 
 ### macOS (Apple Silicon)
 
-Install Podman via **Homebrew** rather than the desktop/app installer, configure default machine volumes before `podman machine init`, and ensure `~/.local/bin` is on your `PATH` (see [docs/macos.md](docs/macos.md)):
+Install Podman via **Homebrew** rather than the desktop/app installer and ensure `~/.local/bin` is on your `PATH`. Stop `podman-machine-default` if it is running; `--container-setup` automatically initializes and manages a dedicated rootless `sandboxes` Podman Machine (4 CPUs, 8 GiB memory, 100 GiB disk, `/Users` and `/Volumes` mounted) and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on the Mac under `~/.config/sandboxes/` (see [docs/macos.md](docs/macos.md)):
 
 ```bash
 brew update && brew install podman
-
-mkdir -p ~/.config/containers
-cat << 'EOF' > ~/.config/containers/containers.conf
-[machine]
-volumes = [
-  "/Users:/Users",
-  "/Volumes:/Volumes"
-]
-EOF
-
-podman machine init
-podman machine start
 
 # Add ~/.local/bin to ~/.zshrc (open a new terminal or export it now)
 export PATH="$HOME/.local/bin:$PATH"
@@ -50,14 +38,14 @@ export PATH="$HOME/.local/bin:$PATH"
 cd /path/to/claude-container
 ./claude-container.sh --container-setup
 
-# Start a session from any shared project directory
+# Start a session from any shared project directory (starts/stops the machine automatically)
 cd /path/to/my-project
 claude-container
 ```
 
 ### Windows (PowerShell 5.1 / 7)
 
-Prerequisites: a running rootless Podman Machine with the WSL provider (`podman machine start`) and PowerShell script execution enabled (`RemoteSigned`; see [docs/windows.md](docs/windows.md)).
+Prerequisites: `podman.exe` (Podman 6.0+ recommended for host CA import), WSL, and PowerShell script execution enabled (`RemoteSigned`). Stop `podman-machine-default` if it is running; `--container-install` initializes and manages the shared dedicated `sandboxes` Podman Machine automatically and persists wrapper state, shared directories, mirror profiles, preferences, and toolchain recipes on Windows under `%USERPROFILE%\.config\sandboxes\` with user-only NTFS permissions (see [docs/windows.md](docs/windows.md)):
 
 ```powershell
 # Install the managed command into %LOCALAPPDATA%\Programs\claude-container and run setup
@@ -164,12 +152,12 @@ editor, so `/memory` works inside the container.
 | Guide | What it covers |
 | --- | --- |
 | [Linux & WSL](docs/linux.md) | Rootless Podman prerequisites, `podman.socket` (with/without systemd), direct launches, troubleshooting |
-| [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, `containers.conf` / `--volume` mounts, managed Mac command, `known_hosts` reset, verification |
-| [Windows (PowerShell)](docs/windows.md) | Podman Machine WSL setup, `--container-install` / uninstall, Windows paths, Host CA, toolchains, limits |
+| [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, dedicated `sandboxes` machine & auto start/stop, managed Mac command, verification |
+| [Windows (PowerShell)](docs/windows.md) | Dedicated `sandboxes` WSL machine & auto start/stop, `--container-install` / uninstall, Host CA, toolchains, limits |
 | [Toolchains & Container Tests](docs/toolchains.md) | Shared `/toolchains` library, the 9 standalone toolchain kits, custom recipes, session container engine & nested systemd |
 | [Dependency Mirrors & Host CA](docs/mirrors.md) | `--container-mirror` profiles, `.sandbox-mirrors.json`, LAN/public registries, corporate TLS proxy CA trust |
 | [Security, Mounts & Budgets](docs/security.md) | Workspace & Git worktree mounts, shared vs isolated state, capability drop, memory/CPU/process budgets, SELinux/AppArmor |
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `sandbox-container` `sandbox-ref-55`.
+Shared components and user guides adopted from `sandbox-container` `sandbox-ref-56`.
