@@ -3608,3 +3608,36 @@ recreation checks remain pending on macOS. The post-adoption Claude checks on
 WSL, native Linux and Windows also remain pending. The source repository's
 `docs/validation.md` records the macOS and Windows smoke tests for the tagged
 reference launcher.
+
+## Adoption of `sandbox-ref-57` (2026-12-04)
+
+The propagation tool copied `network/qualification_records.py` and
+`tests/test_qualification.py` from reference commit `f09d90b3e4d3a397a811429db69a77bbf476b805`.
+The shared-copy manifest and generated README match the annotated tag.
+The source release record covers the three shared CA regression cases and
+the operator smoke on the enforcing Apple Silicon Podman Machine with host
+CA import enabled.
+
+The propagation checklist uses `tools/test-areas.json` with SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+Host tests used private workspace directories. The qualification runner used
+the same rootless Linux aarch64 engine as the reference check, sequentially
+(Podman client 4.3.1, server 6.2.0).
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_network_runtime.NetworkRuntimeInstallation` with private `SANDBOX_TEST_TMPDIR` and `SANDBOX_TEST_STATE_ROOT` | 48 passed, including the protected-path test and the installed qualification file inventory. |
+| Claude account and API qualification identities with simulated engine replies | Passed. The adopted fingerprint code used the real Claude provider policy and recorded the digest from the read-only staged copy for each profile. With host CA trust disabled it added no CA mount or stage. The temporary directory was removed after each enabled check. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable. Exit 125 before test discovery. `localhost/claude-code:latest` was absent and `https://localhost/v2/` refused the registry connection. |
+| `bash tests/run-runtime.sh --setup-runtime -k fresh_provider_new_terminal` and `bash tests/run-runtime.sh -k ca_mount_and_environment` | Unavailable in the session with both `localhost/claude-code:latest` and `localhost/claude-guard-toolchain:development` absent. |
+| Static checks | Tagged guide comparison, strict OpenSpec change validation and `git diff --check` passed. |
+
+### macOS operator smoke (2026-12-04)
+
+The operator reported that the macOS smoke test of Claude passed after
+adopting `sandbox-ref-57`.
+
+Follow-up after closure:
+
+- WSL and native Linux adoption runner using `tools/adoption-run.sh` from
+  `sandbox-container`.
