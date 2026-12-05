@@ -1,23 +1,23 @@
 # shared-launcher Specification
 
 ## Purpose
-Defines how Claude's launcher is built from the shared Bash core of the `sandbox-container` reference and Claude's own agent part, so launcher behavior is specified, fixed and tested once for all wrappers.
+Defines how Claude's launcher is built from the shared Bash core of the `hull-core` reference and Claude's own agent part, so launcher behavior is specified, fixed and tested once for all wrappers.
 
 ## Requirements
 
 ### Requirement: Launcher runs on the shared core
-`claude-container.sh` SHALL be the thin entry script of the reference. It SHALL be identical to the reference's `sandbox-container.sh` after the wrapper name is replaced, and SHALL only source `launcher/core.sh` with `agent/launcher.sh` and its arguments. `launcher/core.sh` SHALL be a byte-identical copy from the adopted reference tag, recorded in the reference-copy manifest. Claude SHALL NOT keep launcher logic outside the core and its agent part.
+`hull-amber.sh` SHALL be the thin entry script of the reference. It SHALL be identical to the reference's `hull-core.sh` after the wrapper name is replaced, and SHALL only source `launcher/core.sh` with `agent/launcher.sh` and its arguments. `launcher/core.sh` SHALL be a byte-identical copy from the adopted reference tag, recorded in the reference-copy manifest. Claude SHALL NOT keep launcher logic outside the core and its agent part.
 
 #### Scenario: Core edited in this wrapper
 - **WHEN** `launcher/core.sh` differs from the adopted reference tag
 - **THEN** the reference-copy test fails naming the file
 
 #### Scenario: Entry script compared with the reference
-- **WHEN** `claude-container.sh` is compared with the reference entry script after replacing the wrapper name
+- **WHEN** `hull-amber.sh` is compared with the reference entry script after replacing the wrapper name
 - **THEN** they are identical
 
 ### Requirement: Claude agent launcher part
-`agent/launcher.sh` SHALL hold Claude's profile data for the core, consistent with `agent/profile.json` and `agent/policies/default.json`, including a credential entry for each policy profile. It SHALL declare Claude's optional-traffic settings as provider-only settings. Claude's hooks SHALL be `agent_approval_bypass`, which turns an enabled `CLAUDE_YOLO` into the `--dangerously-skip-permissions` argument, and `agent_help`, which documents `CLAUDE_YOLO` and its effect.
+`agent/launcher.sh` SHALL hold Claude's profile data for the core, consistent with `agent/profile.json` and `agent/policies/default.json`, including a credential entry for each policy profile. It SHALL declare Claude's optional-traffic settings as provider-only settings. Claude's hooks SHALL be `agent_approval_bypass`, which turns an enabled `HULL_AMBER_YOLO` into the `--dangerously-skip-permissions` argument, and `agent_help`, which documents `HULL_AMBER_YOLO` and its effect.
 
 #### Scenario: Profile and launcher part disagree
 - **WHEN** `agent/launcher.sh` and `agent/profile.json` or the default policy declare different values for the same property
@@ -37,8 +37,8 @@ Defines how Claude's launcher is built from the shared Bash core of the `sandbox
 - **THEN** every hook other than `agent_approval_bypass` and `agent_help` uses the core default
 
 #### Scenario: Help documents the approval bypass
-- **WHEN** `--container-help` runs
-- **THEN** it lists `CLAUDE_YOLO` with `--dangerously-skip-permissions` after the common variables
+- **WHEN** `--hull-help` runs
+- **THEN** it lists `HULL_AMBER_YOLO` with `--dangerously-skip-permissions` after the common variables
 
 ### Requirement: Claude launcher tests cover only Claude's part
 Claude's launcher behavior SHALL be tested by the shared `tests/test_launcher.py` and `tests/fake_podman.py`, copied unchanged from the reference tag. `tests/test_wrapper.py` SHALL test only:
@@ -55,8 +55,8 @@ A Claude launcher case that the shared tests do not cover SHALL be added to the 
 - **THEN** it runs both `tests/test_launcher.py` and `tests/test_wrapper.py` against this checkout
 
 #### Scenario: Approval bypass combinations
-- **WHEN** `tests/test_wrapper.py` runs `CLAUDE_YOLO` enabled and disabled in unrestricted shared and isolated modes
-- **THEN** only `CLAUDE_YOLO` determines the `--dangerously-skip-permissions` argument, and no combination mounts a Podman socket
+- **WHEN** `tests/test_wrapper.py` runs `HULL_AMBER_YOLO` enabled and disabled in unrestricted shared and isolated modes
+- **THEN** only `HULL_AMBER_YOLO` determines the `--dangerously-skip-permissions` argument, and no combination mounts a Podman socket
 
 ### Requirement: Launcher files pass ShellCheck
 `launcher/core.sh`, `launcher/windows/bootstrap.sh`, the launcher fixtures and every `agent/launcher.sh` SHALL each pass ShellCheck alone, at warning level. Each SHALL declare its shell with a `shell=bash` directive. A suppressed finding SHALL concern only data and state the core shares with the agent part, or an indirectly assigned variable, and SHALL carry a comment naming the reason. The reference SHALL provide a check with a pinned ShellCheck version that runs on any checkout.

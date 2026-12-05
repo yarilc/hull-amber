@@ -13,7 +13,7 @@ python3 --version
 bwrap --version
 nano --version >/dev/null
 [[ "$EDITOR" == nano && "$VISUAL" == nano ]]
-[[ "$HOME" == /claude-home && "$CLAUDE_CONFIG_DIR" == /claude-home/.claude ]]
+[[ "$HOME" == /hull-home && "$CLAUDE_CONFIG_DIR" == /hull-home/.claude ]]
 [[ -w "$CLAUDE_CONFIG_DIR" && -w /tmp && ! -w /usr ]]
 findmnt --noheadings --output OPTIONS --target / | grep -Eq '(^|,)ro(,|$)'
 for path in /tmp /run /var/tmp; do

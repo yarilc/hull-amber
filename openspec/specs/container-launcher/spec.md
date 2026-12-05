@@ -51,7 +51,7 @@ The wrapper SHALL support local Podman and an explicit same-host absolute Unix `
 - **THEN** startup fails before querying Podman with guidance to use an absolute socket pathname
 
 #### Scenario: Help ignores invalid launch configuration
-- **WHEN** `--container-help` is requested with a pathless Unix endpoint
+- **WHEN** `--hull-help` is requested with a pathless Unix endpoint
 - **THEN** help succeeds without contacting an engine or creating state
 
 ### Requirement: Transparent invocation and terminal handling
@@ -60,7 +60,7 @@ The wrapper SHALL preserve the order, spaces, and empty values of forwarded Clau
 The session environment SHALL be as follows:
 - The session SHALL receive `USER`, `EDITOR=nano` and `VISUAL=nano`, plus `TERM`, `COLORTERM`, `LANG` and `LC_ALL` by name when set.
 - Unrestricted sessions SHALL also receive `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their lowercase forms by name when set. Restricted sessions SHALL never receive them.
-- Offline and unrestricted sessions SHALL forward no credential variable, unless `CLAUDE_CONTAINER_ENV_VARS` lists it in unrestricted mode.
+- Offline and unrestricted sessions SHALL forward no credential variable, unless `HULL_AMBER_ENV_VARS` lists it in unrestricted mode.
 
 Restricted-mode Claude and shell invocations SHALL enter through the protected Landlock/seccomp bootstrap before untrusted initialization. Arguments, stdin, terminal allocation, signals, and application status SHALL retain the same contract.
 
@@ -73,7 +73,7 @@ Restricted-mode Claude and shell invocations SHALL enter through the protected L
 - **THEN** the wrapper allocates a TTY and forwards an existing `TERM` by name
 
 #### Scenario: Shell invocation
-- **WHEN** `--container-shell -c 'echo ok'` is used with enabled YOLO, in any network mode
+- **WHEN** `--hull-shell -c 'echo ok'` is used with enabled YOLO, in any network mode
 - **THEN** Bash receives `-c 'echo ok'` and not the permission-bypass flag
 
 #### Scenario: Bootstrap rejects preparation
@@ -97,14 +97,14 @@ Restricted-mode Claude and shell invocations SHALL enter through the protected L
 - **AND** an offline session receives `LANG` but not `HTTPS_PROXY`
 
 ### Requirement: Side effect free wrapper help
-`--container-help` SHALL display wrapper options and environment controls successfully without requiring Podman, creating state, or performing engine or image operations.
+`--hull-help` SHALL display wrapper options and environment controls successfully without requiring Podman, creating state, or performing engine or image operations.
 
 #### Scenario: Help without prerequisites
 - **WHEN** wrapper help is requested with Podman unavailable and invalid runtime configuration
 - **THEN** help succeeds without creating directories or contacting an engine
 
 ### Requirement: Predictable image operations
-The wrapper SHALL build an absent image, and refresh it on `--container-build`, only with explicit `CLAUDE_CONTAINER_MAINTENANCE=1`. It SHALL use the Containerfile beside the resolved wrapper script. Without that exact authorization, a required build SHALL fail with maintenance guidance before image acquisition or build. Runtime network mode SHALL NOT grant maintenance authority or imply filtering of host image pulls or build RUN steps. An image-inspection error other than absence SHALL fail without starting a build or container. Build failures SHALL stop the launch and preserve the failure status.
+The wrapper SHALL build an absent image, and refresh it on `--hull-build`, only with explicit `HULL_AMBER_MAINTENANCE=1`. It SHALL use the Containerfile beside the resolved wrapper script. Without that exact authorization, a required build SHALL fail with maintenance guidance before image acquisition or build. Runtime network mode SHALL NOT grant maintenance authority or imply filtering of host image pulls or build RUN steps. An image-inspection error other than absence SHALL fail without starting a build or container. Build failures SHALL stop the launch and preserve the failure status.
 
 A build SHALL proceed as follows:
 - It SHALL first pull any missing exact `FROM` base.
@@ -113,7 +113,7 @@ A build SHALL proceed as follows:
 
 Every image SHALL carry a `build-inputs-hash` label over its build inputs. A launch SHALL refuse an image whose label does not match the current inputs, with rebuild guidance.
 
-`--container-build` with no Claude argument SHALL validate every launch setting, build, and exit without a session. `--container-git-worktree` and `--container-shell` do not count as Claude arguments.
+`--hull-build` with no Claude argument SHALL validate every launch setting, build, and exit without a session. `--hull-git-worktree` and `--hull-shell` do not count as Claude arguments.
 
 An image name with whitespace or control characters SHALL be refused before any engine operation.
 
@@ -126,26 +126,26 @@ An image name with whitespace or control characters SHALL be refused before any 
 - **THEN** the wrapper exits nonzero without attempting a build or launch
 
 #### Scenario: Explicit build fails
-- **WHEN** `--container-build` is requested with explicit maintenance authorization and the build fails
+- **WHEN** `--hull-build` is requested with explicit maintenance authorization and the build fails
 - **THEN** the wrapper returns the build failure status without creating a session container
 
 #### Scenario: Build requires separate authorization
-- **WHEN** an image is absent or `--container-build` is requested without exact maintenance authorization
+- **WHEN** an image is absent or `--hull-build` is requested without exact maintenance authorization
 - **THEN** the wrapper exits before any pull or build with guidance for an operator maintenance invocation
 - **AND** neither provider nor unrestricted runtime mode implicitly authorizes that build
 
 #### Scenario: Restricted setup gates build
-- **WHEN** a restricted session, including the default provider mode, lacks a protected installation or its provider settings, selects an invalid policy, or carries a leftover exact `CLAUDE_CONTAINER_PODMAN=1`
+- **WHEN** a restricted session, including the default provider mode, lacks a protected installation or its provider settings, selects an invalid policy, or carries a leftover exact `HULL_AMBER_PODMAN=1`
 - **THEN** startup fails before image build even with maintenance authorization
 
 #### Scenario: Build-only operation
-- **WHEN** `--container-build` is given with maintenance authorization and no Claude argument, also together with `--container-git-worktree`
+- **WHEN** `--hull-build` is given with maintenance authorization and no Claude argument, also together with `--hull-git-worktree`
 - **THEN** the wrapper validates its settings, builds the image and exits with the build status without creating a container
 - **AND** an invalid setting, such as a leftover delegation opt-in, stops it before the build
 
 #### Scenario: Stale image
 - **WHEN** the Containerfile or another build input changed after the image was built
-- **THEN** a launch without `--container-build` stops before creation and names the rebuild command
+- **THEN** a launch without `--hull-build` stops before creation and names the rebuild command
 
 ### Requirement: Owned container lifecycle
 Concurrent sessions SHALL reserve distinct workspace-index names without removing another session's container. The wrapper SHALL clean up only its own container, propagate its process exit code, and forward INT, TERM, and HUP.
@@ -196,7 +196,7 @@ Automatic and explicit image builds SHALL exclude repository metadata, local cre
 - **AND** the Containerfile remains available
 
 #### Scenario: Both wrapper build paths use the filter
-- **WHEN** an absent image triggers an automatic build or `--container-build` requests a refresh from another working directory
+- **WHEN** an absent image triggers an automatic build or `--hull-build` requests a refresh from another working directory
 - **THEN** both builds use the filtered context beside the resolved wrapper script
 - **AND** build failures retain their existing status and prevent launch
 
@@ -291,11 +291,11 @@ Before `offline`, `mirror` or `provider` application execution, the wrapper SHAL
 - **AND** no supplied application command or writable fixture can execute through the report-check exception
 
 #### Scenario: Default mode reaches the qualification check
-- **WHEN** a launch leaves `CLAUDE_CONTAINER_NETWORK` unset
+- **WHEN** a launch leaves `HULL_AMBER_NETWORK` unset
 - **THEN** the qualification check and every Python helper use `provider`, the mode the launcher resolved from the profile
 
 #### Scenario: Explicit mirror mode requires qualification
-- **WHEN** `CLAUDE_CONTAINER_NETWORK=mirror` is selected for a qualified installation
+- **WHEN** `HULL_AMBER_NETWORK=mirror` is selected for a qualified installation
 - **THEN** the session reports `network mode=mirror` and reaches approved dependency profiles through the confined mirror
 - **AND** the launch uses the restricted guard and no provider policy or authentication method
 
@@ -308,7 +308,7 @@ Wrapper startup and interactive setup SHALL use the same protected platform elig
 - **AND** setup additionally requires candidate qualification before activation while ordinary startup requires current qualification
 
 ### Requirement: Actionable missing-setup admission
-An unset or empty effective `CLAUDE_CONTAINER_NETWORK` SHALL select `provider`, Claude's default. Without a built guard or any of the four provider settings (`NETWORK_PROFILE`, `NETWORK_POLICY`, `NETWORK_RUNTIME_DIR`, `EGRESS_IMAGE`), it SHALL exit 1 with setup guidance before engine queries or state creation. Explicit `mirror` mode SHALL require a protected installation, runtime directory, and egress image without provider policy. Invalid modes SHALL fail naming `offline, mirror, provider, or unrestricted`.
+An unset or empty effective `HULL_AMBER_NETWORK` SHALL select `provider`, Claude's default. Without a built guard or any of the four provider settings (`NETWORK_PROFILE`, `NETWORK_POLICY`, `NETWORK_RUNTIME_DIR`, `EGRESS_IMAGE`), it SHALL exit 1 with setup guidance before engine queries or state creation. Explicit `mirror` mode SHALL require a protected installation, runtime directory, and egress image without provider policy. Invalid modes SHALL fail naming `offline, mirror, provider, or unrestricted`.
 
 #### Scenario: First ordinary invocation
 - **WHEN** the wrapper is invoked without an effective network mode and without provider settings, interactively or with redirected input
@@ -316,7 +316,7 @@ An unset or empty effective `CLAUDE_CONTAINER_NETWORK` SHALL select `provider`, 
 - **AND** it creates no state or runtime resources and performs no engine or image operation
 
 #### Scenario: Build and shell options cannot supply configuration
-- **WHEN** an unconfigured ordinary invocation uses shell, build or worktree options, including combinations with `CLAUDE_CONTAINER_MAINTENANCE=1`
+- **WHEN** an unconfigured ordinary invocation uses shell, build or worktree options, including combinations with `HULL_AMBER_MAINTENANCE=1`
 - **THEN** it receives the same setup-required refusal before state creation or engine operations
 - **AND** maintenance consent does not select a runtime mode
 
@@ -330,23 +330,23 @@ An unset or empty effective `CLAUDE_CONTAINER_NETWORK` SHALL select `provider`, 
 - **THEN** the wrapper runs a provider session with every provider, protected-installation and qualification check
 
 #### Scenario: Dedicated entry points remain reachable
-- **WHEN** help, interactive setup, `--container-mirror`, or standalone qualification is requested without a network mode
+- **WHEN** help, interactive setup, `--hull-mirror`, or standalone qualification is requested without a network mode
 - **THEN** that entry point keeps its own argument, terminal, prerequisite and enforcement checks without ordinary missing-setup admission
 - **AND** help still takes precedence and qualification still cannot execute a supplied application command
 
 #### Scenario: Invalid network mode rejected
-- **WHEN** `CLAUDE_CONTAINER_NETWORK` is set to an unrecognized nonempty value
+- **WHEN** `HULL_AMBER_NETWORK` is set to an unrecognized nonempty value
 - **THEN** the wrapper exits with status 1 before any engine query or state creation and names `offline, mirror, provider, or unrestricted`
 
 ### Requirement: Optional session lifetime limit
-`CLAUDE_CONTAINER_RUN_TIMEOUT` SHALL set the native engine lifetime of the agent container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget and of proxy lifetime.
+`HULL_AMBER_RUN_TIMEOUT` SHALL set the native engine lifetime of the agent container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget and of proxy lifetime.
 
 #### Scenario: Lifetime disabled by default
-- **WHEN** `CLAUDE_CONTAINER_RUN_TIMEOUT` is unset
+- **WHEN** `HULL_AMBER_RUN_TIMEOUT` is unset
 - **THEN** the agent container is created without a lifetime limit
 
 #### Scenario: Lifetime expires
-- **WHEN** `CLAUDE_CONTAINER_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
+- **WHEN** `HULL_AMBER_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
 - **THEN** the engine stops the agent container
 - **AND** the wrapper prints a stderr notice that the session lifetime limit was reached
 - **AND** the wrapper exits with the engine client's status (255 on the measured Podman 4.9.3 server), then cleans up owned resources, including a provider proxy, within the shutdown budget
@@ -356,7 +356,7 @@ An unset or empty effective `CLAUDE_CONTAINER_NETWORK` SHALL select `provider`, 
 - **THEN** the wrapper propagates the application exit status unchanged and prints no lifetime notice
 
 #### Scenario: Invalid lifetime value
-- **WHEN** `CLAUDE_CONTAINER_RUN_TIMEOUT` is negative, fractional or non-numeric
+- **WHEN** `HULL_AMBER_RUN_TIMEOUT` is negative, fractional or non-numeric
 - **THEN** the wrapper exits with status 1 and names the variable before any engine query or state creation
 
 ### Requirement: Qualification binds agent hardening settings
@@ -370,7 +370,7 @@ The qualification identity of a restricted installation SHALL include:
 Different effective settings SHALL require new qualification evidence before application execution.
 
 #### Scenario: Budget changed after qualification
-- **WHEN** a restricted installation was qualified with default budgets and the operator launches with `CLAUDE_CONTAINER_PIDS_LIMIT=1024`
+- **WHEN** a restricted installation was qualified with default budgets and the operator launches with `HULL_AMBER_PIDS_LIMIT=1024`
 - **THEN** the managed bootstrap qualifies the effective 1024-process budget before the application starts
 
 #### Scenario: Qualification with matching settings
@@ -396,8 +396,8 @@ Wrapper help and `docs/security.md` (linked from `README.md`) SHALL document:
 Help SHALL remain side effect free.
 
 #### Scenario: Operator reads wrapper help
-- **WHEN** the operator runs `--container-help`
-- **THEN** the output lists `CLAUDE_CONTAINER_MEMORY_LIMIT`, `CLAUDE_CONTAINER_CPU_LIMIT`, `CLAUDE_CONTAINER_PIDS_LIMIT`, `CLAUDE_CONTAINER_RUN_TIMEOUT` and `CLAUDE_CONTAINER_ALLOW_UNSAFE_WORKSPACE` with their defaults
+- **WHEN** the operator runs `--hull-help`
+- **THEN** the output lists `HULL_AMBER_MEMORY_LIMIT`, `HULL_AMBER_CPU_LIMIT`, `HULL_AMBER_PIDS_LIMIT`, `HULL_AMBER_RUN_TIMEOUT` and `HULL_AMBER_ALLOW_UNSAFE_WORKSPACE` with their defaults
 - **AND** no engine query or state creation occurs
 
 #### Scenario: Operator reads about the process rlimit fallback
@@ -444,10 +444,10 @@ The attached engine client SHALL NOT proxy signals to the container. The wrapper
 - **THEN** the attach command disables signal proxying
 
 ### Requirement: Extra variables forwarded by name
-`CLAUDE_CONTAINER_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
+`HULL_AMBER_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
 
 #### Scenario: Listed variable reaches the session
-- **WHEN** `CLAUDE_CONTAINER_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
+- **WHEN** `HULL_AMBER_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
 - **THEN** the session receives `GH_TOKEN` by name and the value is absent from engine arguments
 
 #### Scenario: Names reserved by mode
@@ -460,7 +460,7 @@ The attached engine client SHALL NOT proxy signals to the container. The wrapper
 - **AND** a name such as `1BAD` stops the launch before any engine query
 
 ### Requirement: First-user setup guidance
-README, wrapper help and setup guidance SHALL identify `--container-setup` as the first step for new users. They SHALL explain:
+README, wrapper help and setup guidance SHALL identify `--hull-setup` as the first step for new users. They SHALL explain:
 - the managed launch;
 - that `provider` is the default mode;
 - the explicit operator alternative;
@@ -478,18 +478,18 @@ Network documentation SHALL describe the default-mode admission consistently.
 - **THEN** it gives explicit mode examples, including separately authorized maintenance, without implying that mode selection proves restricted readiness
 
 ### Requirement: Leftover delegation opt-in is refused
-An exact `CLAUDE_CONTAINER_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
+An exact `HULL_AMBER_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
 
 #### Scenario: Unrestricted launch with the old opt-in
-- **WHEN** an operator starts an unrestricted session with `CLAUDE_CONTAINER_PODMAN=1`
+- **WHEN** an operator starts an unrestricted session with `HULL_AMBER_PODMAN=1`
 - **THEN** the wrapper exits nonzero before querying an engine, names the variable, and points to image toolchains and `docs/toolchains.md`
 
 #### Scenario: Other values
-- **WHEN** `CLAUDE_CONTAINER_PODMAN` is empty or `0`, or `CLAUDE_CONTAINER_PODMAN_SOCKET` is set
+- **WHEN** `HULL_AMBER_PODMAN` is empty or `0`, or `HULL_AMBER_PODMAN_SOCKET` is set
 - **THEN** the launch proceeds as if the variables were unset, and no Podman socket is mounted
 
 #### Scenario: Help and toolchain commands
-- **WHEN** `--container-help` or `--container-toolchain list` runs with `CLAUDE_CONTAINER_PODMAN=1`
+- **WHEN** `--hull-help` or `--hull-toolchain list` runs with `HULL_AMBER_PODMAN=1`
 - **THEN** the command succeeds unchanged
 
 ### Requirement: A released name is created once more

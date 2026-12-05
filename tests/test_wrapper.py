@@ -16,7 +16,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = ROOT / 'claude-container.sh'
+WRAPPER = ROOT / 'hull-amber.sh'
 FAKE = (ROOT / 'tests/fake_podman.py').read_text()
 sys.path.insert(0, str(ROOT / 'tests'))
 from test_launcher import build_inputs_hash, synthetic_install  # noqa: E402
@@ -62,7 +62,7 @@ class AccountInventoryTests(unittest.TestCase):
 
 class WrapperTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='claude-wrapper-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='claude-wrapper-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.bin = self.base / 'bin'
@@ -75,7 +75,7 @@ class WrapperTests(unittest.TestCase):
         self.log = self.base / 'calls.jsonl'
         self.state = self.base / 'state'
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'host-home'),
-                    'CLAUDE_CONTAINER_NETWORK': 'unrestricted', 'CLAUDE_CONTAINER_MAINTENANCE': '1',
+                    'HULL_AMBER_NETWORK': 'unrestricted', 'HULL_AMBER_MAINTENANCE': '1',
                     'FAKE_LABEL_HASH': build_inputs_hash(ROOT), 'FAKE_LOG': str(self.log)}
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
@@ -93,16 +93,16 @@ class WrapperTests(unittest.TestCase):
         return [create[i + 1] for i, arg in enumerate(create) if arg == '--env']
 
     def test_help_documents_the_approval_bypass(self):
-        result = subprocess.run(['/bin/bash', str(WRAPPER), '--container-help'], cwd=self.project,
+        result = subprocess.run(['/bin/bash', str(WRAPPER), '--hull-help'], cwd=self.project,
                                 env={'PATH': '/usr/bin:/bin', 'HOME': self.env['HOME']},
                                 text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('CLAUDE_YOLO', result.stdout)
+        self.assertIn('HULL_AMBER_YOLO', result.stdout)
         self.assertIn(BYPASS, result.stdout)
         self.assertIn('anthropic-api: api.anthropic.com', result.stdout)
         self.assertIn('anthropic-account: api.anthropic.com, platform.claude.com', result.stdout)
-        self.assertLess(result.stdout.index('CLAUDE_CONTAINER_NETWORK'), result.stdout.index('CLAUDE_YOLO'))
-        self.assertIn('Host Podman delegation was removed: CLAUDE_CONTAINER_PODMAN=1 stops startup.', result.stdout)
+        self.assertLess(result.stdout.index('HULL_AMBER_NETWORK'), result.stdout.index('HULL_AMBER_YOLO'))
+        self.assertIn('Host Podman delegation was removed: HULL_AMBER_PODMAN=1 stops startup.', result.stdout)
         self.assertEqual(self.calls(), [])
 
     def test_four_independent_permission_combinations(self):
@@ -111,8 +111,8 @@ class WrapperTests(unittest.TestCase):
             for yolo in ('0', '1'):
                 with self.subTest(isolated=isolated, yolo=yolo):
                     self.log.unlink(missing_ok=True)
-                    result = self.run_wrapper('-p', 'test', CLAUDE_YOLO=yolo,
-                                              CLAUDE_CONTAINER_STATE_DIR=str(self.state) if isolated else '')
+                    result = self.run_wrapper('-p', 'test', HULL_AMBER_YOLO=yolo,
+                                              HULL_AMBER_STATE_DIR=str(self.state) if isolated else '')
                     self.assertEqual(result.returncode, 0, result.stderr)
                     create = self.agent_create()
                     self.assertEqual(BYPASS in create, yolo == '1')
@@ -122,11 +122,11 @@ class WrapperTests(unittest.TestCase):
                     self.assertFalse(any('label=disable' in a for a in create))
 
     def test_bypass_precedes_claude_arguments_and_never_reaches_the_shell(self):
-        result = self.run_wrapper('-p', 'hello world', '', CLAUDE_YOLO='yes')
+        result = self.run_wrapper('-p', 'hello world', '', HULL_AMBER_YOLO='yes')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.agent_create()[-4:], [BYPASS, '-p', 'hello world', ''])
         self.log.unlink()
-        result = self.run_wrapper('--container-shell', '-c', 'echo ok', CLAUDE_YOLO='1')
+        result = self.run_wrapper('--hull-shell', '-c', 'echo ok', HULL_AMBER_YOLO='1')
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.agent_create()
         self.assertNotIn(BYPASS, create)
@@ -134,9 +134,9 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(create[-2:], ['-c', 'echo ok'])
 
     def test_invalid_bypass_value_stops_before_the_engine(self):
-        result = self.run_wrapper('-p', 'test', CLAUDE_YOLO='maybe')
+        result = self.run_wrapper('-p', 'test', HULL_AMBER_YOLO='maybe')
         self.assertEqual(result.returncode, 1)
-        self.assertIn('CLAUDE_YOLO', result.stderr)
+        self.assertIn('HULL_AMBER_YOLO', result.stderr)
         self.assertFalse(any(c[0] in ('build', 'create') for c in self.calls()))
 
     def test_unrestricted_sessions_get_no_provider_settings_or_api_key(self):
@@ -148,7 +148,7 @@ class WrapperTests(unittest.TestCase):
             self.assertNotIn(setting, environment)
         self.log.unlink()
         result = self.run_wrapper('-p', 'test', ANTHROPIC_API_KEY='host-key',
-                                  CLAUDE_CONTAINER_ENV_VARS='ANTHROPIC_API_KEY')
+                                  HULL_AMBER_ENV_VARS='ANTHROPIC_API_KEY')
         self.assertEqual(result.returncode, 0, result.stderr)
         environment = self.environment(self.agent_create())
         self.assertIn('ANTHROPIC_API_KEY', environment)
@@ -167,11 +167,11 @@ class ProviderTests(WrapperTests):
         self.runtime.mkdir(mode=0o700)
 
     def run_provider(self, profile, **env):
-        return self.run_wrapper('-p', 'test', wrapper=self.wrapper, CLAUDE_CONTAINER_NETWORK='provider',
-                                CLAUDE_CONTAINER_NETWORK_PROFILE=profile,
-                                CLAUDE_CONTAINER_NETWORK_POLICY=str(self.policy),
-                                CLAUDE_CONTAINER_NETWORK_RUNTIME_DIR=str(self.runtime),
-                                CLAUDE_CONTAINER_EGRESS_IMAGE='sha256:' + 'e' * 64,
+        return self.run_wrapper('-p', 'test', wrapper=self.wrapper, HULL_AMBER_NETWORK='provider',
+                                HULL_AMBER_NETWORK_PROFILE=profile,
+                                HULL_AMBER_NETWORK_POLICY=str(self.policy),
+                                HULL_AMBER_NETWORK_RUNTIME_DIR=str(self.runtime),
+                                HULL_AMBER_EGRESS_IMAGE='sha256:' + 'e' * 64,
                                 ANTHROPIC_API_KEY='host-key', FAKE_NETWORK='1', FAKE_INFO='true linux true',
                                 CONTAINER_HOST='unix:///run/service.sock', **env)
 
@@ -186,7 +186,7 @@ class ProviderTests(WrapperTests):
             self.assertIn(setting, environment)
 
     def test_account_profile_never_receives_the_api_key(self):
-        result = self.run_provider('anthropic-account', CLAUDE_CONTAINER_ENV_VARS='ANTHROPIC_API_KEY')
+        result = self.run_provider('anthropic-account', HULL_AMBER_ENV_VARS='ANTHROPIC_API_KEY')
         self.assertEqual(result.returncode, 0, result.stderr)
         environment = self.environment(self.agent_create())
         self.assertNotIn('ANTHROPIC_API_KEY', environment)

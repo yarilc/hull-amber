@@ -7,7 +7,7 @@ Constrain network egress and external IPC independently of Claude and its tools,
 ## Requirements
 
 ### Requirement: Operator-selected runtime modes
-The wrapper SHALL accept `CLAUDE_CONTAINER_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or validated managed preferences. An unset or empty effective mode SHALL select `provider`, stopping with setup guidance if provider settings are missing. `mirror` SHALL require explicit selection or a validated saved choice. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime boundary; agent-writable files SHALL NOT broaden it.
+The wrapper SHALL accept `HULL_AMBER_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or validated managed preferences. An unset or empty effective mode SHALL select `provider`, stopping with setup guidance if provider settings are missing. `mirror` SHALL require explicit selection or a validated saved choice. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime boundary; agent-writable files SHALL NOT broaden it.
 
 #### Scenario: Default and invalid selection
 - **WHEN** an ordinary invocation leaves the effective mode unset or empty
@@ -308,7 +308,7 @@ Provider mode SHALL set consistent uppercase/lowercase HTTP/HTTPS proxy values a
 #### Scenario: Host CA off and on
 - **WHEN** provider mode runs with host CA trust unset and then enabled with `1`
 - **THEN** the first run has no host CA mount or wrapper CA variables
-- **AND** the second has only the read-only bundle at `/claude-home/ca/bundle.pem` and the four existing CA variables pointing there
+- **AND** the second has only the read-only bundle at `/hull-home/ca/bundle.pem` and the four existing CA variables pointing there
 
 ### Requirement: Separate Claude authentication profiles
 Provider mode SHALL require a named protected profile. `anthropic-api` SHALL allow only `api.anthropic.com:443` as its base destination. `anthropic-account` SHALL separately authorize only the measured account hosts needed inside the container. SSO, optional features, third-party clouds, and gateways SHALL require distinct explicit additions or profiles with dated inventories. A provider session SHALL forward `ANTHROPIC_API_KEY` by name only when the selected policy profile is `anthropic-api` and the variable is set.
@@ -336,7 +336,7 @@ Provider mode SHALL require a named protected profile. `anthropic-api` SHALL all
 #### Scenario: API key follows the selected profile
 - **WHEN** `ANTHROPIC_API_KEY` is set on the host
 - **THEN** a provider session with `anthropic-api` receives it by name
-- **AND** a provider session with `anthropic-account` does not receive it, not even through `CLAUDE_CONTAINER_ENV_VARS`
+- **AND** a provider session with `anthropic-account` does not receive it, not even through `HULL_AMBER_ENV_VARS`
 
 ### Requirement: Optional traffic remains opt-in
 Provider profiles SHALL disable unnecessary telemetry, updates, connectors, artifact/documentation lookups, and runtime plugin downloads using settings supported by the tested CLI. A missing supported disable control SHALL NOT broaden the allowlist. Shell and native permission-bypass modes SHALL retain the same outer restrictions.
@@ -697,7 +697,7 @@ Provider help, setup guidance, the README and the network contract SHALL state t
 - **AND** the text states that only offline mode removes the channel
 
 #### Scenario: Help follows the policy
-- **WHEN** `--container-help` runs
+- **WHEN** `--hull-help` runs
 - **THEN** the provider disclosure names `api.anthropic.com` for `anthropic-api` and `api.anthropic.com` and `platform.claude.com` for `anthropic-account`, as listed in `agent/policies/default.json`
 
 ### Requirement: Credential-injecting interception remains unimplemented
@@ -733,7 +733,7 @@ When an approved name resolves to several validated addresses, the provider prox
 - **THEN** the tunnel is rejected as upstream-unavailable before any client bytes are forwarded
 
 ### Requirement: Private runtime hierarchies admit only verified read-only masks
-Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/sandbox-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. A writable or non-tmpfs `/run/secrets` SHALL be rejected like any other nested mount.
+Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/hull-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. A writable or non-tmpfs `/run/secrets` SHALL be rejected like any other nested mount.
 
 #### Scenario: Read-only secrets mask
 - **WHEN** a restricted session starts with the read-only tmpfs mask at `/run/secrets`
@@ -761,21 +761,6 @@ Every container that local enforcement qualification starts from the runtime ima
 #### Scenario: Probe behavior unchanged
 - **WHEN** the control probe, peer and security probe run in `/`
 - **THEN** they reach their fixtures by absolute paths and produce the same evidence as before
-
-### Requirement: Shared components match the sandbox-container reference copy
-The shared `network/` and `setup/` components and the shared tests SHALL stay byte-identical to the `sandbox-container` reference at the tag recorded in `tests/test_reference_copy.py`, with that tag's commit and the SHA-256 of every copied file. A shared defect SHALL be fixed in `sandbox-container` and adopted under a new tag, never edited here.
-
-#### Scenario: Copied file changed locally
-- **WHEN** a shared file differs from its SHA-256 recorded for the reference tag, or a shared directory gains an unlisted file
-- **THEN** the reference-copy test fails naming the file
-
-#### Scenario: Sibling reference checkout
-- **WHEN** a `sandbox-container` checkout with the recorded tag sits next to this repository
-- **THEN** the reference-copy test checks that the tag resolves to the recorded commit and that the shared files equal that tag
-
-#### Scenario: Adoption of a new tag
-- **WHEN** an operator runs `tools/propagate.py` from `sandbox-container` against this repository
-- **THEN** the tool accepts it as an adopter of the recorded tag and updates the shared files, the manifest and the current-state references on a new branch
 
 ### Requirement: Guard runtime test uses the wrapper's native home
 The shared guard runtime test SHALL run the real Claude image with the wrapper's own native home mounted writable, as the launcher does, so that an agent command that writes to its home at startup runs under the production guard.
@@ -903,3 +888,18 @@ Session start SHALL detect an egress proxy container that exits before readiness
 #### Scenario: Hostile proxy output
 - **WHEN** the proxy's output holds control characters, terminal escapes or very long lines
 - **THEN** the report removes the control characters, keeps at most a fixed number of lines and characters, and cannot inject log records
+
+### Requirement: Shared components match the hull-core reference copy
+The shared `network/` and `setup/` components and the shared tests SHALL stay byte-identical to the `hull-core` reference at the tag recorded in `tests/test_reference_copy.py`, with that tag's commit and the SHA-256 of every copied file. A shared defect SHALL be fixed in `hull-core` and adopted under a new tag, never edited here.
+
+#### Scenario: Copied file changed locally
+- **WHEN** a shared file differs from its SHA-256 recorded for the reference tag, or a shared directory gains an unlisted file
+- **THEN** the reference-copy test fails naming the file
+
+#### Scenario: Sibling reference checkout
+- **WHEN** a `hull-core` checkout with the recorded tag sits next to this repository
+- **THEN** the reference-copy test checks that the tag resolves to the recorded commit and that the shared files equal that tag
+
+#### Scenario: Adoption of a new tag
+- **WHEN** an operator runs `tools/propagate.py` from `hull-core` against this repository
+- **THEN** the tool accepts it as an adopter of the recorded tag and updates the shared files, the manifest and the current-state references on a new branch

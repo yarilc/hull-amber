@@ -5,30 +5,30 @@
 This repository contains a small, self-contained Podman wrapper for running
 Claude Code:
 
-- `claude-container.sh` is the thin entry script, identical in every wrapper:
+- `hull-amber.sh` is the thin entry script, identical in every wrapper:
   it sources the shared launcher core `launcher/core.sh` with Claude's agent
-  part `agent/launcher.sh` (profile values, the `CLAUDE_YOLO` help and the
+  part `agent/launcher.sh` (profile values, the `HULL_AMBER_YOLO` help and the
   `--dangerously-skip-permissions` approval-bypass hook). The core owns
   argument parsing, mounts, user mapping, Podman checks and the session
-  lifecycle; `docs/launcher-contract.md` in `sandbox-container` is its contract.
-- `claude-container.ps1` is the thin Windows entry, identical in every
+  lifecycle; `docs/launcher-contract.md` in `hull-core` is its contract.
+- `hull-amber.ps1` is the thin Windows entry, identical in every
   wrapper: it runs the shared shim `launcher/windows/core.ps1`, which starts
   the managed installation inside a Podman machine's WSL distribution through
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
   systemd namespaces through `launcher/windows/enter.sh`. The shim manages the
-  dedicated `sandboxes` machine and verifies the Windows host sandbox directory
+  dedicated `hull` machine and verifies the Windows host sandbox directory
   before forwarding it into WSL. Windows supports
   every network mode that setup prepared; see `docs/windows.md`.
 - The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
   `launcher/macos/guest.py` stages setup inputs and enters the protected
   release on the selected rootless Apple Silicon Podman Machine. After a
   completed setup the entry installs a private copy of the setup inputs in
-  `~/.local/lib/claude-container` on the Mac and the managed command
-  `~/.local/bin/claude-container`, and prints the `~/.zshrc` `PATH` line
+  `~/.local/lib/hull-amber` on the Mac and the managed command
+  `~/.local/bin/hull-amber`, and prints the `~/.zshrc` `PATH` line
   without editing it. The Mac launcher and its installed copy, the command,
   connection state and private guest files must stay outside the effective
   writable project scope.
-- The desktop entries share the dedicated `sandboxes` machine across wrappers
+- The desktop entries share the dedicated `hull` machine across wrappers
   and hold a session lock through managed qualification and launch. The last
   exiting wrapper stops the machine. Podman Machine commands use detached stdin.
 - `Containerfile` defines the Claude Code runtime image and its shell/tooling
@@ -36,7 +36,7 @@ Claude Code:
   disables nano's history log in `/etc/nanorc`, because the home directory is
   read-only.
 - `README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`
-  are rendered from `sandbox-container`'s templates with `agent/profile.json`
+  are rendered from `hull-core`'s templates with `agent/profile.json`
   and `agent/readme-notes.md` (`tools/render_docs.py` there, run by
   `tools/propagate.py --apply`). Put Claude-specific text in
   `agent/readme-notes.md`; edits to the rendered files are overwritten at the
@@ -68,11 +68,11 @@ Claude Code:
 `tests/fake_podman.py`) are copied unchanged between the Claude, Codex,
 Antigravity, OpenCode and Pi wrappers. Never add an agent identifier (any of the profile's `identifiers`) to
 them. Read agent-specific values from the profile, or pass them from host code
-to in-container helpers. In-container paths are neutral: `/opt/sandbox-egress`,
-`/run/sandbox-egress`, `/tmp/sandbox-runtime` and `sandbox-egress-guard`.
+to in-container helpers. In-container paths are neutral: `/opt/hull-egress`,
+`/run/hull-egress`, `/tmp/hull-runtime` and `hull-egress-guard`.
 
 These files are per agent:
-- `agent/`, `claude-container.sh`, `claude-container.ps1` (the same text in
+- `agent/`, `hull-amber.sh`, `hull-amber.ps1` (the same text in
   every wrapper, under the wrapper's name), `Containerfile` and
   `.containerignore`;
 - the end-to-end tests: `test_wrapper.py` (Claude's agent part only; the
@@ -83,9 +83,9 @@ These files are per agent:
   `image-smoke.sh`;
 - `tests/test_reference_copy.py`, the manifest of the adopted reference tag.
 
-The shared files come from `sandbox-container`, the reference repository.
+The shared files come from `hull-core`, the reference repository.
 Never edit them here: a shared defect or a new agent-specific profile value is
-fixed in `sandbox-container` first, tagged as `sandbox-ref-N`, and adopted
+fixed in `hull-core` first, tagged as `hull-ref-N`, and adopted
 here with its `tools/propagate.py` (dry run first, then `--apply`), following
 its `docs/propagation.md`. Shared tests run the shared modules against the
 fixture profiles in `tests/fixtures/`; only the checkout checks and the
@@ -101,22 +101,22 @@ enforces the literal scan and wrapper/profile consistency, and
 Run these commands from the repository root:
 
 ```bash
-CLAUDE_CONTAINER_NETWORK=unrestricted CLAUDE_CONTAINER_MAINTENANCE=1 ./claude-container.sh --container-build
-CLAUDE_CONTAINER_NETWORK=unrestricted ./claude-container.sh
-CLAUDE_CONTAINER_NETWORK=unrestricted ./claude-container.sh --container-shell
-bash -n claude-container.sh launcher/core.sh agent/launcher.sh  # Validate Bash syntax
+HULL_AMBER_NETWORK=unrestricted HULL_AMBER_MAINTENANCE=1 ./hull-amber.sh --hull-build
+HULL_AMBER_NETWORK=unrestricted ./hull-amber.sh
+HULL_AMBER_NETWORK=unrestricted ./hull-amber.sh --hull-shell
+bash -n hull-amber.sh launcher/core.sh agent/launcher.sh  # Validate Bash syntax
 git diff --check                         # Detect whitespace errors
-bash ../sandbox-container/tools/shellcheck.sh .   # ShellCheck at warning level
-bash ../sandbox-container/tools/powershell.sh .   # PSScriptAnalyzer and shim tests
+bash ../hull-core/tools/shellcheck.sh .   # ShellCheck at warning level
+bash ../hull-core/tools/powershell.sh .   # PSScriptAnalyzer and shim tests
 ```
 
 Every tracked `*.sh` file, the shared `launcher/core.sh` and launcher fixtures
-included, passes `tools/shellcheck.sh` of `sandbox-container` (pinned
+included, passes `tools/shellcheck.sh` of `hull-core` (pinned
 ShellCheck, warning level). Claude's agent part `agent/launcher.sh` starts with
 `# shellcheck shell=bash disable=SC2034,SC2154`, because the core reads its data
 and defines the state its hooks read.
 
-Every tracked `*.ps1` file passes `tools/powershell.sh` of `sandbox-container`
+Every tracked `*.ps1` file passes `tools/powershell.sh` of `hull-core`
 (pinned PSScriptAnalyzer, warning level), which also runs the shared shim tests
 `tests/windows/shim_tests.ps1` against a fake `wsl.exe`. The thin entry and the
 shim stay ASCII and run on Windows PowerShell 5.1 and PowerShell 7; Windows
@@ -127,7 +127,7 @@ Configured launches require host Podman and its launch engine must verify as
 Linux and rootless. Unrestricted local use requires no API socket; explicit same-host
 Unix `CONTAINER_HOST` use verifies that launch service, which never reaches the
 session. Reject named connections and TCP/SSH contexts. Host Podman delegation was
-removed: an exact `CLAUDE_CONTAINER_PODMAN=1` stops every launch with migration
+removed: an exact `HULL_AMBER_PODMAN=1` stops every launch with migration
 guidance before any engine query. Container-based tests use the session container
 engine instead: a private rootless engine started with the session when the
 toolchain library holds image toolchains (`launcher/engine/`, the
@@ -135,11 +135,11 @@ toolchain library holds image toolchains (`launcher/engine/`, the
 session or into the engine.
 
 Setup is the first step for new users. An unset or empty
-`CLAUDE_CONTAINER_NETWORK` selects `provider`, Claude's default; without a
+`HULL_AMBER_NETWORK` selects `provider`, Claude's default; without a
 protected installation or the saved provider settings (profile, policy, runtime
 directory, proxy image) the launch stops with setup guidance before engine
 queries or state creation, and explicit empty overrides never restore a saved
-mode. Help, setup, `--container-mirror`, `--container-toolchain` and standalone fixed
+mode. Help, setup, `--hull-mirror`, `--hull-toolchain` and standalone fixed
 qualification retain their dedicated checks. Qualification uses the same default
 mode and never admits a supplied application command. Maintenance consent does
 not select a runtime mode. Offline and mirror modes cannot reach the Claude API.
@@ -175,7 +175,7 @@ arrays for commands with user-controlled arguments. Keep functions small and
 fail with actionable messages. Use four-space indentation within Bash blocks,
 lower-case `snake_case` for local variables, and upper-case names for
 environment/configuration variables. Keep image and file names descriptive and
-lowercase (`Containerfile`, `claude-container.sh`). Write documentation, code
+lowercase (`Containerfile`, `hull-amber.sh`). Write documentation, code
 comments, help text, and user-facing messages in English.
 
 ## Change workflow and validation environments
@@ -194,7 +194,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   environment, is recorded in `docs/validation.md` as unavailable in the
   session, with its reason. It moves to the follow-up and does not block
   closure. A failure caused by the change is fixed in the change.
-- **Choosing the checks:** in `sandbox-container`, a change runs what
+- **Choosing the checks:** in `hull-core`, a change runs what
   `python3 -I tools/select-tests.py` prints for its files, and its record
   keeps that output with its `map sha256`. A wrapper adoption runs the
   checklist that `tools/propagate.py` prints for it, which covers only the
@@ -209,7 +209,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   the record names both results. An agent without subagents runs the checks
   itself, in parallel processes where the tools allow.
 - **Test storage in a session:** `$HOME`, `/tmp` and `/var/tmp` are `noexec`
-  there. Point `SANDBOX_TEST_TMPDIR` at a new directory on the workspace
+  there. Point `HULL_TEST_TMPDIR` at a new directory on the workspace
   mount, and remove it afterwards, or tests with stubs fail for the
   session's reasons.
 - **After closure:** runs on other environments are follow-up verification:
@@ -229,7 +229,7 @@ only `AGENTS.md`.
 ## Testing Guidelines
 
 An adoption of a reference tag runs the checklist that `tools/propagate.py`
-of `sandbox-container` prints for it: the host unit tests of the reference
+of `hull-core` prints for it: the host unit tests of the reference
 copy, the alignment and the agent profile, and the runner modes that exercise
 Claude's own image, profile and tests. The shared tests that use only the
 fixture profiles are not rerun here; the SHA-256 pin and the reference's record
@@ -259,10 +259,10 @@ Never use `--ulimit nproc`: the engine applies it before it creates the
 container's user namespace, so the kernel counts every container of the user
 against it. Wrapper tests use synthetic
 HOME/configuration and fake Podman on executable native temporary storage;
-`SANDBOX_TEST_TMPDIR` overrides the temporary directory. No real credentials or
+`HULL_TEST_TMPDIR` overrides the temporary directory. No real credentials or
 remote Git repositories belong in tests.
 
-With a built image and rootless engine, run `SANDBOX_RUNTIME_TESTS=1 python3 -m
+With a built image and rootless engine, run `HULL_RUNTIME_TESTS=1 python3 -m
 unittest discover -s tests -p test_runtime.py -v` or `bash tests/run-runtime.sh`.
 The latter uses disposable native state and same-host Unix service access;
 `--wrapper` runs wrapper tests there if host Python is unavailable. Verify both
@@ -284,7 +284,7 @@ read-only".
 Run `bash tests/run-runtime.sh --network-feasibility`, `--network-policy`, and
 `--network` for the isolated topology, trusted policy/proxy tests, and production
 wrapper acceptance. Use disposable native storage with protected ancestors for
-policy path tests; do not weaken path checks for `/tmp`, `/claude-home`, or `/mnt/d`
+policy path tests; do not weaken path checks for `/tmp`, `/hull-home`, or `/mnt/d`
 permissions. Existing runtime regressions explicitly select unrestricted mode
 and maintenance authorization. Authenticated API/account tests are separate from
 automated synthetic state and require explicit credential/model-call approval.
@@ -314,9 +314,9 @@ Keep help independent of setup preferences, strict declarative JSON outside all
 writable mounts, exact maintenance consent and last-working-release rollback.
 
 Changes to host CA handling must also verify both modes: with
-`CLAUDE_CONTAINER_TRUST_HOST_CA` unset, no CA mount or CA variables are
+`HULL_AMBER_TRUST_HOST_CA` unset, no CA mount or CA variables are
 present; with it set to `1`, the bundle is mounted read-only at
-`/claude-home/ca/bundle.pem` and the four CA variables point at it.
+`/hull-home/ca/bundle.pem` and the four CA variables point at it.
 
 Without Podman, stub `podman` on `PATH` and run a copy of the script to check
 the assembled arguments and the validation errors. `/tmp` may be mounted
@@ -347,13 +347,13 @@ work. Only that startup step runs as the root of the engine's user namespace;
 the launcher's commands in the engine run as its `podman` user.
 
 Host CA trust is opt-in. Mount only the selected CA bundle file, read-only, at
-`/claude-home/ca/bundle.pem`. Never mount the host certificate directory
+`/hull-home/ca/bundle.pem`. Never mount the host certificate directory
 (`/etc/ssl/certs/`), and never make it writable from the container.
 
 Keep `~/.claude`/`CLAUDE_CONFIG_DIR` and shared host OpenSpec configuration as
 the native Linux defaults. On managed macOS and Windows launches, use the
 verified host sandbox root for default Claude state and OpenSpec
-configuration. Nonempty `CLAUDE_CONTAINER_STATE_DIR` selects an isolated writable
+configuration. Nonempty `HULL_AMBER_STATE_DIR` selects an isolated writable
 home and conflicts with nonempty host `CLAUDE_CONFIG_DIR`. Create private state,
 validate ownership/access/modes, and reject isolated configuration paths escaping
 that home. Do not recursively repair permissions or import credentials. Keep

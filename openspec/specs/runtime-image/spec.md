@@ -60,7 +60,7 @@ The pinned Claude Code version SHALL equal the CLI version recorded in the prote
 ### Requirement: Version updates follow explicit maintenance
 Documentation SHALL describe the update procedure:
 - change the recorded versions or base digest;
-- rebuild with exact `CLAUDE_CONTAINER_MAINTENANCE=1`;
+- rebuild with exact `HULL_AMBER_MAINTENANCE=1`;
 - revalidate the endpoint inventory when the CLI changes;
 - rerun setup or qualification;
 - record the outcome in the validation record.
@@ -95,11 +95,11 @@ Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS pack
 - **AND** the Debian `ca-certificates` package is installed
 
 #### Scenario: Host CA trust disabled
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust disabled
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust disabled
 - **THEN** the build receives no host CA bundle and verifies only against the base image's roots
 
 #### Scenario: TLS-intercepting network with host CA trust
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
 - **THEN** the build receives that bundle only as a build secret, the HTTPS package fetches verify against it, and the build completes
 
 #### Scenario: Host CA bundle is not persisted

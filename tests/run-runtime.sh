@@ -2,7 +2,7 @@
 # Run tests without host Python, using disposable native Linux state.
 set -Eeuo pipefail
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-image=${CLAUDE_CONTAINER_IMAGE:-localhost/claude-code:latest}
+image=${HULL_AMBER_IMAGE:-localhost/hull-amber:latest}
 rootless=$(podman info --format '{{.Host.Security.Rootless}}')
 [[ "$rootless" == true ]] || { printf 'A rootless engine is required.\n' >&2; exit 1; }
 # Inside a session, CONTAINER_HOST names the session container engine over
@@ -44,10 +44,10 @@ elif [[ "${1:-}" == --mux ]]; then
     shift
 elif [[ "${1:-}" == --guard || "${1:-}" == --guard-idle ]]; then
     pattern=test_guard.py
-    guard_toolchain=$(podman image inspect --format '{{.Id}}' "${SANDBOX_GUARD_TOOLCHAIN:-localhost/claude-guard-toolchain:development}")
-    guard_environment=(--env SANDBOX_GUARD_TESTS=1 --env "SANDBOX_GUARD_TOOLCHAIN=$guard_toolchain")
+    guard_toolchain=$(podman image inspect --format '{{.Id}}' "${HULL_GUARD_TOOLCHAIN:-localhost/hull-amber-guard-toolchain:development}")
+    guard_environment=(--env HULL_GUARD_TESTS=1 --env "HULL_GUARD_TOOLCHAIN=$guard_toolchain")
     if [[ "$1" == --guard-idle ]]; then
-        guard_environment+=(--env SANDBOX_IDLE_TESTS=1)
+        guard_environment+=(--env HULL_IDLE_TESTS=1)
         set -- "$1" -k test_guarded_multiplex_idle_resume "${@:2}"
     fi
     shift
@@ -78,14 +78,14 @@ podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
     --volume "$checkout:$checkout:rw" \
     --volume "$native_state:$native_state:rw" \
     --volume "$socket:/run/podman/podman.sock:rw" \
-    --mount type=tmpfs,destination=/sandbox-test-tmp,tmpfs-mode=0700,U=true,tmpfs-size=1g \
-    --env SANDBOX_TEST_TMPDIR=/sandbox-test-tmp \
+    --mount type=tmpfs,destination=/hull-test-tmp,tmpfs-mode=0700,U=true,tmpfs-size=1g \
+    --env HULL_TEST_TMPDIR=/hull-test-tmp \
     --workdir "$checkout" \
     --env CONTAINER_HOST=unix:///run/podman/podman.sock \
-    --env SANDBOX_RUNTIME_TESTS=1 \
-    --env "CLAUDE_CONTAINER_IMAGE=$image" \
-    --env "SANDBOX_TEST_STATE_ROOT=$native_state" \
+    --env HULL_RUNTIME_TESTS=1 \
+    --env "HULL_AMBER_IMAGE=$image" \
+    --env "HULL_TEST_STATE_ROOT=$native_state" \
     "${guard_environment[@]}" \
-    --env "SANDBOX_TOOLCHAIN_EXAMPLES=${SANDBOX_TOOLCHAIN_EXAMPLES:-0}" \
+    --env "HULL_TOOLCHAIN_EXAMPLES=${HULL_TOOLCHAIN_EXAMPLES:-0}" \
     --entrypoint python3 "$image" \
     -m unittest discover -s tests -p "$pattern" -v "$@"
