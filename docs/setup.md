@@ -19,9 +19,9 @@ Run `--container-setup` for routine setup. Press Enter to accept a default.
 
 | Question | Default |
 | --- | --- |
-| Agent memory limit | `4g` |
-| Agent CPU limit | `2` |
-| Agent process limit | `512` |
+| Agent memory limit | `6g` |
+| Agent CPU limit | `4` |
+| Agent process limit | `1024` |
 | Trust a host CA bundle? | `no` |
 | CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 
@@ -173,7 +173,7 @@ launch name it, and setup continues without asking. Without `pids`, the process
 budget falls back to a per-session process rlimit at the saved value, set by
 the session's first process, when the engine kernel
 (`podman info --format '{{.Host.Kernel}}'`) is Linux 5.14 or later. The plan then prints
-`agent process budget enforced through the process rlimit (512 tasks of the session user, threads included)`,
+`agent process budget enforced through the process rlimit (1024 tasks of the session user, threads included)`,
 and the smoke compares the effective `Max processes` with the saved budget. On
 older or unrecognized kernels the plan line names the reason the fallback was
 not applied. Enforced budgets are still verified exactly, unenforced ones must
