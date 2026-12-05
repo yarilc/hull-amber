@@ -3,7 +3,7 @@
 
 *Hardened Unprivileged Landlock Launcher for Claude Code.*
 
-> `hull-amber` is an independent project and is not affiliated with or endorsed by Anthropic. Claude Code is named only to identify the software this launcher runs.
+> `hull-amber` is an independent project and is not affiliated with or endorsed by Anthropic PBC or its affiliates. Claude Code is named only to identify the software this launcher runs.
 
 `hull-amber` runs `claude` (Claude Code) inside a read-only, rootless Podman container with restricted networking (Landlock + seccomp), local qualification, resource budgets, a shared host toolchain library, optional dependency mirroring, and a private container engine for container-based tests.
 

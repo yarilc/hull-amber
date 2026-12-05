@@ -6,7 +6,7 @@
   "env_prefix": "HULL_AMBER",
   "label_namespace": "io.hull-amber",
   "identifiers": ["hull-amber", "hull_amber", "claude", "anthropic"],
-  "harness": {"name": "Claude Code", "vendor": "Anthropic"},
+  "harness": {"name": "Claude Code", "vendor": "Anthropic PBC"},
   "images": {
     "agent": "localhost/hull-amber",
     "proxy": "localhost/hull-amber-egress",
