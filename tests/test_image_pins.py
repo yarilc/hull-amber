@@ -146,7 +146,7 @@ class ImagePinTests(unittest.TestCase):
     def test_workdir_exists_in_the_image(self):
         self.assertEqual(workdir_violations(self.recipe), [])
         self.assertIn('WORKDIR /workspace', self.recipe)
-        mutated = self.recipe.replace('mkdir -p /claude-home /workspace', 'mkdir -p /claude-home')
+        mutated = self.recipe.replace('mkdir -p /hull-home /workspace', 'mkdir -p /hull-home')
         self.assertNotEqual(mutated, self.recipe)
         self.assertEqual(workdir_violations(mutated), ['WORKDIR is not created by a build step: /workspace'])
         self.assertTrue(workdir_violations('FROM x@sha256:' + 'a' * 64 + '\nRUN mkdir -p /other\nWORKDIR /workspace\n'))

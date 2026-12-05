@@ -15,7 +15,7 @@ Sessions SHALL use a read-only container root, `--userns=keep-id`, and the calle
 - **AND** a host sentinel outside all selected mounts is inaccessible, also through containers started by the session's container engine
 
 #### Scenario: Worktree expansion
-- **WHEN** `--container-git-worktree` selects the immediate physical parent
+- **WHEN** `--hull-git-worktree` selects the immediate physical parent
 - **THEN** the entire selected parent is writable as specified by `workspace-mounts`, with no additional inferred Git mounts
 
 ### Requirement: Ephemeral constrained temporary storage
@@ -119,14 +119,14 @@ Offline/provider agent containers and session egress proxy containers SHALL drop
 - **AND** no egress proxy, guard or network restriction is added to that session
 
 ### Requirement: Agent containers have explicit resource budgets
-Every agent container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults are 6 GiB memory, 4 CPUs and 1024 processes. `CLAUDE_CONTAINER_MEMORY_LIMIT`, `CLAUDE_CONTAINER_CPU_LIMIT` and `CLAUDE_CONTAINER_PIDS_LIMIT` SHALL override them. No value SHALL disable a budget; only a missing controller leaves it unenforced.
+Every agent container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults are 6 GiB memory, 4 CPUs and 1024 processes. `HULL_AMBER_MEMORY_LIMIT`, `HULL_AMBER_CPU_LIMIT` and `HULL_AMBER_PIDS_LIMIT` SHALL override them. No value SHALL disable a budget; only a missing controller leaves it unenforced.
 
 #### Scenario: Default budgets
 - **WHEN** a session starts with none of the budget variables set on an engine delegating the `cpu`, `memory` and `pids` controllers
 - **THEN** the container is created with 6 GiB memory, 4 CPUs and 1024 processes
 
 #### Scenario: Operator overrides budgets
-- **WHEN** the operator sets `CLAUDE_CONTAINER_MEMORY_LIMIT=8g`, `CLAUDE_CONTAINER_CPU_LIMIT=1.5` and `CLAUDE_CONTAINER_PIDS_LIMIT=1024` on an engine delegating all three controllers
+- **WHEN** the operator sets `HULL_AMBER_MEMORY_LIMIT=8g`, `HULL_AMBER_CPU_LIMIT=1.5` and `HULL_AMBER_PIDS_LIMIT=1024` on an engine delegating all three controllers
 - **THEN** the container is created with exactly those limits
 
 #### Scenario: Invalid or unbounded budget value
@@ -237,7 +237,7 @@ When the process budget uses the rlimit fallback, each launch SHALL require the 
 - **AND** it requires the cgroup process interface to be absent or unlimited
 
 ### Requirement: Independent approvals
-`CLAUDE_YOLO` SHALL control only the `--dangerously-skip-permissions` argument that Claude's approval-bypass hook adds in Claude mode. It SHALL accept the shared boolean forms case-insensitively and reject invalid values before image operations. Shell mode SHALL NOT receive the flag.
+`HULL_AMBER_YOLO` SHALL control only the `--dangerously-skip-permissions` argument that Claude's approval-bypass hook adds in Claude mode. It SHALL accept the shared boolean forms case-insensitively and reject invalid values before image operations. Shell mode SHALL NOT receive the flag.
 
 Shell, YOLO and native permission settings SHALL NOT weaken the outer network boundary, and a session container engine SHALL NOT widen it.
 
@@ -254,7 +254,7 @@ Shell, YOLO and native permission settings SHALL NOT weaken the outer network bo
 #### Scenario: Approvals cannot change egress
 - **WHEN** an offline or provider session uses shell mode, YOLO, or a native permission-bypass setting
 - **THEN** its selected network restriction still applies
-- **AND** a leftover exact `CLAUDE_CONTAINER_PODMAN=1` stops startup in either state mode, and containers started by the session's engine get no network path that the session lacks
+- **AND** a leftover exact `HULL_AMBER_PODMAN=1` stops startup in either state mode, and containers started by the session's engine get no network path that the session lacks
 
 ### Requirement: Agent containers drop all capabilities and privilege gains
 Every agent container SHALL drop all Linux capabilities and enable container-level no-new-privileges, in all network modes, in Claude and shell mode, and when the session has a container engine. The wrapper SHALL NOT add a capability back to resolve an incompatibility. A tool that needs a capability SHALL be documented as unsupported.
@@ -303,7 +303,7 @@ Every restricted launch SHALL mount staged, verified copies of the release files
 - **AND** confined containers read the staged bundle without relabeling the operator's original file, and the staged copy is removed at shutdown
 
 #### Scenario: Image build with host CA bundle on an SELinux engine
-- **WHEN** SELinux is enforcing and `--container-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
+- **WHEN** SELinux is enforcing and `--hull-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
 - **THEN** the build creates a private temporary stage directory, gives the empty directory the shared container label before writing the `0400` bundle copy, passes the staged copy as `id=build-ca`, and removes the stage directory afterwards
 - **AND** a failure to label the stage directory stops the build before invoking `podman build` and removes the stage directory
 

@@ -3,18 +3,18 @@
 ### Running Claude Code
 
 Arguments the wrapper does not own are forwarded to `claude` unchanged, so
-`claude-container -p "run the tests"` and `claude-container resume --last` keep
-their meaning. `claude-container --container-shell -c 'make test'` runs Bash
+`hull-amber -p "run the tests"` and `hull-amber resume --last` keep
+their meaning. `hull-amber --hull-shell -c 'make test'` runs Bash
 instead of Claude. A shell alias can stand in for the CLI:
-`alias claude=claude-container`.
+`alias claude=hull-amber`.
 
 ### Provider mode and Claude's own traffic
 
 - The `api` method forwards a host `ANTHROPIC_API_KEY` by name with the
   `anthropic-api` profile only, never with `anthropic-account`. Offline and
-  unrestricted sessions get no key unless `CLAUDE_CONTAINER_ENV_VARS` lists it
+  unrestricted sessions get no key unless `HULL_AMBER_ENV_VARS` lists it
   in unrestricted mode. No key is copied into the image or the policy.
-- Account sign-in (`claude-container auth login --claudeai`) needs no API key.
+- Account sign-in (`hull-amber auth login --claudeai`) needs no API key.
   Its host browser steps are outside container enforcement. SSO and
   third-party clouds or gateways need separately reviewed profiles.
 - Provider startup turns off nonessential traffic, the updater, telemetry and
@@ -24,12 +24,12 @@ instead of Claude. A shell alias can stand in for the CLI:
 
 ### Approval bypass
 
-`CLAUDE_YOLO=1` adds `--dangerously-skip-permissions` to that session, in
+`HULL_AMBER_YOLO=1` adds `--dangerously-skip-permissions` to that session, in
 either state mode. It accepts `1/true/yes` and `0/false/no` in any case; empty
 means disabled, and an invalid value stops the launch before image operations.
 Shell mode never adds the flag. Disabling YOLO does not neutralize native flags
 or saved permission settings. Use it only when the container and its mounts are
-a trusted environment: `CLAUDE_CONTAINER_NETWORK` still sets the network
+a trusted environment: `HULL_AMBER_NETWORK` still sets the network
 boundary, which YOLO and Claude's settings cannot widen.
 
 ### Toolchains and Claude
@@ -42,7 +42,7 @@ the toolchain library, add one line to the project's or your global
 Read /toolchains/toolchains.md before using or looking for build tools.
 ```
 
-Recipes cannot set Claude's own variables: `CLAUDE_CONTAINER_*`,
+Recipes cannot set Claude's own variables: `HULL_AMBER_*`,
 `CLAUDE_CONFIG_DIR`, every `CLAUDE_CODE_` and `ANTHROPIC_` variable (for
 example `ANTHROPIC_BASE_URL`), `DISABLE_TELEMETRY`, `DISABLE_AUTOUPDATER`,
 `DISABLE_ERROR_REPORTING` and `ENABLE_CLAUDEAI_MCP_SERVERS`. A toolchain

@@ -14,10 +14,10 @@ from test_setup import pty_run
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
+@unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
 class SetupRuntime(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='setup-acceptance-', dir=os.environ['SANDBOX_TEST_STATE_ROOT'])
+        self.tmp = tempfile.TemporaryDirectory(prefix='setup-acceptance-', dir=os.environ['HULL_TEST_STATE_ROOT'])
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.home = self.base / 'home'
@@ -25,7 +25,7 @@ class SetupRuntime(unittest.TestCase):
         self.workspace = self.base / 'workspace with spaces'
         self.workspace.mkdir()
         self.root = self.base / 'installation'
-        self.command = self.base / 'bin/claude-container'
+        self.command = self.base / 'bin/hull-amber'
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.home),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST']}
         self.tags = set()
@@ -35,7 +35,7 @@ class SetupRuntime(unittest.TestCase):
         self.proxy_selection.write_text(self.build_proxy(ROOT / 'network'))
         prepared_proxy = self.proxy_selection.read_text()
         prepared_runtime = subprocess.check_output([self.real_podman, 'image', 'inspect',
-            '--format', '{{.Id}}', os.environ.get('CLAUDE_CONTAINER_IMAGE', 'localhost/claude-code:latest')],
+            '--format', '{{.Id}}', os.environ.get('HULL_AMBER_IMAGE', 'localhost/hull-amber:latest')],
             env=self.env, text=True).strip()
         # Route prepared lookups to the requested runtime and disposable proxy.
         # Do not retag or replace any operator-owned image.
@@ -45,13 +45,13 @@ class SetupRuntime(unittest.TestCase):
         shim.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\n'
             + 'args=sys.argv[1:]\n'
             + "if (os.environ.get('CLAUDE_TEST_REJECT_QUALIFICATION') == '1' and args[:2] == ['network','create']\n"
-            + "    and args[-1].startswith('claude-container-qualification-')):\n"
+            + "    and args[-1].startswith('hull-amber-qualification-')):\n"
             + " print('synthetic qualification network refusal', file=sys.stderr); sys.exit(23)\n"
-            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/claude-code:latest', prepared_runtime)) + ": sys.exit(0)\n"
-            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/claude-code:latest', prepared_runtime)) + ":\n"
+            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/hull-amber:latest', prepared_runtime)) + ": sys.exit(0)\n"
+            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/hull-amber:latest', prepared_runtime)) + ":\n"
             + ' print(' + repr(prepared_runtime) + '); sys.exit(0)\n'
-            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/claude-egress:local', prepared_proxy)) + ": sys.exit(0)\n"
-            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/claude-egress:local', prepared_proxy)) + ":\n"
+            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/hull-amber-egress:local', prepared_proxy)) + ": sys.exit(0)\n"
+            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/hull-amber-egress:local', prepared_proxy)) + ":\n"
             + ' print(Path(' + repr(str(self.proxy_selection)) + ').read_text().strip()); sys.exit(0)\n'
             + 'os.execv(' + repr(self.real_podman) + ',[' + repr(self.real_podman) + ',*args])\n')
         shim.chmod(0o700)
@@ -110,13 +110,13 @@ class SetupRuntime(unittest.TestCase):
         answers = self.answers(mode, ca=ca)
         if mode not in ('offline', 'mirror') and login_prompt:
             answers += [('Run Claude account login now?', 'no')]
-        return pty_run(['bash', str(source / 'claude-container.sh'), '--container-advanced-setup'],
+        return pty_run(['bash', str(source / 'hull-amber.sh'), '--hull-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def check_managed_api_bootstrap(self, release, launch_env):
         profile = REAL_PROFILE.policy_profile('api')
         api_env = launch_env | {REAL_PROFILE.env('NETWORK_PROFILE'): profile}
-        command = [str(self.command), '--container-shell']
+        command = [str(self.command), '--hull-shell']
         marker = 'CLAUDE_BOOTSTRAP_INPUT_OK'
         report_dir = release / 'qualification'
         before = set(report_dir.glob('*.json'))
@@ -178,7 +178,7 @@ class SetupRuntime(unittest.TestCase):
         first = json.loads((release / 'setup.json').read_text())
         self.tags.add(first['image'])
         self.assertEqual(first['network'], 'provider')
-        guard = (release / 'network/bin/sandbox-egress-guard').read_bytes()
+        guard = (release / 'network/bin/hull-egress-guard').read_bytes()
         # No exported wrapper/network settings in this fresh launch environment.
         launch_env = {'PATH': self.env['PATH'], 'HOME': self.env['HOME']}
         result = subprocess.run([str(self.command), '--version'], cwd=self.workspace,
@@ -219,7 +219,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertNotIn('Acknowledge that allowed provider hosts', output)
         second = (self.root / 'current').resolve()
         self.assertNotEqual(release, second)
-        self.assertEqual((second / 'network/bin/sandbox-egress-guard').read_bytes(), guard)
+        self.assertEqual((second / 'network/bin/hull-egress-guard').read_bytes(), guard)
         self.assertNotIn('Packaged guard', output)
         self.assertTrue(release.exists())
         self.assertEqual(report.read_bytes(), original_report)
@@ -232,7 +232,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(len(offline_reports), 1)
         offline_report = offline_reports[0].read_bytes()
         self.assertEqual(json.loads(offline_report)['identity']['mode'], 'offline')
-        self.assertEqual((active / 'network/bin/sandbox-egress-guard').read_bytes(), guard)
+        self.assertEqual((active / 'network/bin/hull-egress-guard').read_bytes(), guard)
         # A reviewed update with an intentionally failing smoke must not activate.
         source = self.base / 'failed-source'
         shutil.copytree(active, source)
@@ -254,7 +254,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(code, 0, output)
         release = (self.root / 'current').resolve()
         self.assertFalse((release / 'network/bin').exists())
-        result = subprocess.run([str(self.command), '--container-shell'], cwd=self.workspace,
+        result = subprocess.run([str(self.command), '--hull-shell'], cwd=self.workspace,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
                                 input='printf SETUP_SHELL_OK\n', capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -262,7 +262,7 @@ class SetupRuntime(unittest.TestCase):
         # Move the managed command through the actual wizard, then verify that
         # no obsolete host entry point is left behind in the former workspace.
         previous_command = self.command
-        self.command = self.base / 'relocated-bin/claude-container'
+        self.command = self.base / 'relocated-bin/hull-amber'
         code, output = self.setup_run('unrestricted')
         self.assertEqual(code, 0, output)
         self.assertFalse(previous_command.exists())

@@ -5,17 +5,17 @@ The [archived change](../openspec/changes/archive/2026-11-07-add-interactive-con
 retains the design, completed tasks and delta specifications.
 
 Setup is the mandatory first step for new users. Run
-`./claude-container.sh --container-setup` from a reviewed checkout on Linux or
-macOS, or `.\claude-container.ps1 --container-setup` from PowerShell on Windows.
+`./hull-amber.sh --hull-setup` from a reviewed checkout on Linux or
+macOS, or `.\hull-amber.ps1 --hull-setup` from PowerShell on Windows.
 Guest setup runs as the non-root user who will use the sandbox. Install Podman,
 its rootless dependencies, host Python 3, Bash and GNU coreutils in the
 environment that runs setup. Setup requires a terminal and a standalone setup
-command. `--container-help` remains available without loading preferences or
+command. `--hull-help` remains available without loading preferences or
 starting a sandbox machine.
 
 ## Choices and preparation
 
-Run `--container-setup` for routine setup. Press Enter to accept a default.
+Run `--hull-setup` for routine setup. Press Enter to accept a default.
 
 | Question | Default |
 | --- | --- |
@@ -32,12 +32,12 @@ custom bundle readable inside the Podman Machine.
 
 Basic setup selects `provider` with Claude account authentication on a fresh
 installation. It defaults to shared state and the current workspace, enables
-`CLAUDE_YOLO` and uses machine-local defaults for omitted paths. On rerun it
+`HULL_AMBER_YOLO` and uses machine-local defaults for omitted paths. On rerun it
 keeps applicable settings such as a saved provider authentication method and
 session lifetime, and offers the same budget and CA defaults. It prints
 authentication follow-up when needed.
 
-Run `--container-advanced-setup` to choose networking, account or API
+Run `--hull-advanced-setup` to choose networking, account or API
 authentication, shared or isolated state, worktree scope, permission bypass,
 installation paths, the Podman endpoint, session lifetime and maintenance.
 Provider authentication selects the corresponding protected `anthropic-account`
@@ -54,14 +54,14 @@ start the user socket with consent. If no service is reachable or startable,
 advanced setup offers unrestricted networking only after explicit confirmation.
 
 The managed launcher uses the saved network choice unless overridden.
-An unset or empty effective `CLAUDE_CONTAINER_NETWORK` selects `provider` and
+An unset or empty effective `HULL_AMBER_NETWORK` selects `provider` and
 requires the protected provider installation. Offline and mirror modes cannot
 reach the Claude API.
 
 The setup plan lists the values. They are saved in schema 3 preferences and
-supplied by the managed launcher as `CLAUDE_CONTAINER_MEMORY_LIMIT`,
-`CLAUDE_CONTAINER_CPU_LIMIT`, `CLAUDE_CONTAINER_PIDS_LIMIT` and
-`CLAUDE_CONTAINER_RUN_TIMEOUT` unless those are exported. Setup smoke and
+supplied by the managed launcher as `HULL_AMBER_MEMORY_LIMIT`,
+`HULL_AMBER_CPU_LIMIT`, `HULL_AMBER_PIDS_LIMIT` and
+`HULL_AMBER_RUN_TIMEOUT` unless those are exported. Setup smoke and
 qualification use the saved values. An exported value overrides the saved value
 for that invocation. Managed restricted launches qualify the effective settings
 when matching evidence is unavailable. Preferences saved by an
@@ -75,17 +75,17 @@ Setup smoke, qualification and optional login run in a private temporary
 workspace, never in the directory from which setup was started. Ordinary
 launches refuse sensitive workspace roots such as `/`, your home, system
 directories and WSL drive roots unless exact
-`CLAUDE_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` is set.
+`HULL_AMBER_ALLOW_UNSAFE_WORKSPACE=1` is set.
 
 Operators can still invoke a manually prepared wrapper with explicit `offline`,
 `provider` or `unrestricted` mode. All existing prerequisites, protected paths,
 qualification and authority checks apply. Image maintenance additionally
-requires exact `CLAUDE_CONTAINER_MAINTENANCE=1`; that consent alone does not select
+requires exact `HULL_AMBER_MAINTENANCE=1`; that consent alone does not select
 a mode. Help and standalone setup/qualification retain their own dispatch checks.
-Standalone `--container-qualify` qualifies the same default mode when no mode
+Standalone `--hull-qualify` qualifies the same default mode when no mode
 is set and can run only fixed controls, never a supplied application command.
 
-An unset or empty `CLAUDE_CONTAINER_NETWORK` selects `provider`, Claude's
+An unset or empty `HULL_AMBER_NETWORK` selects `provider`, Claude's
 default. Without a protected installation or the saved provider settings, the
 launch stops with setup guidance; managed launchers supply the saved mode and
 settings. Install the updated protected wrapper through setup, or update and
@@ -94,20 +94,20 @@ shared launcher core `launcher/core.sh` or the agent part `agent/launcher.sh`
 invalidates the old qualification identity. Existing activation and
 last-working-release rollback remain unchanged.
 
-Rerun `--container-setup` after upgrading the toolchain support in the installed
-release. Add toolchains with `--container-toolchain`. Sessions mount the
+Rerun `--hull-setup` after upgrading the toolchain support in the installed
+release. Add toolchains with `--hull-toolchain`. Sessions mount the
 library read-only at `/toolchains`. With a host sandbox directory active,
 setup offers to restore saved recipes that are missing from the guest library
-after activating the release. You can also use `--container-toolchain restore`.
-`--container-toolchain add` pulls digest-pinned images and downloads
+after activating the release. You can also use `--hull-toolchain restore`.
+`--hull-toolchain add` pulls digest-pinned images and downloads
 SHA-256-pinned archives without maintenance consent, because it runs no code
 while fetching; it never builds an image, and image builds keep requiring
-`CLAUDE_CONTAINER_MAINTENANCE=1`. After it selects a new release, setup reruns
+`HULL_AMBER_MAINTENANCE=1`. After it selects a new release, setup reruns
 the check of each installed toolchain verified on another base image, with the
 new runtime image, and prints `Re-verifying toolchains checked on another base
 image: …` followed by one result per toolchain. A failed check does not fail
 setup; that toolchain gets no default environment until
-`--container-toolchain verify <name>` succeeds. Setup checks nothing when every
+`--hull-toolchain verify <name>` succeeds. Setup checks nothing when every
 toolchain was verified on the new base.
 
 The N23 transport update also requires matching protected code, runtime image
@@ -186,7 +186,7 @@ its smoke agent starts. An ignored delegated limit or an incompatible image
 makes setup incomplete and preserves the previous working release. Setup never
 adds privileges, changes host security policy or asks for host changes.
 
-Before activation, setup runs `--container-qualify` against its protected
+Before activation, setup runs `--hull-qualify` against its protected
 candidate using fixed disposable IP/IPC/TLS controls and no real credentials.
 Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
@@ -196,7 +196,7 @@ Rerun setup from the updated checkout to deploy automatic qualification to an
 existing installation. The installed command runs the fixed gate before starting
 Claude if current evidence is missing, including after a guest reboot. That
 first launch can take longer and shows qualification progress.
-`--container-qualify` remains available for diagnostics and manually prepared
+`--hull-qualify` remains available for diagnostics and manually prepared
 installations. Help and unrestricted launches do not require a report.
 
 For the provider idle-channel fix, rerun setup from the updated reviewed checkout
@@ -280,12 +280,12 @@ therefore gives a new profile and a new qualification identity.
 
 ### Dependency mirror profiles
 
-Manage profiles from the host with `claude-container --container-mirror list`,
-`--container-mirror add <name|profile.json>`, `--container-mirror remove <name>`
-and `--container-mirror verify [<name>]`. Verification uses the trusted HTTPS
+Manage profiles from the host with `hull-amber --hull-mirror list`,
+`--hull-mirror add <name|profile.json>`, `--hull-mirror remove <name>`
+and `--hull-mirror verify [<name>]`. Verification uses the trusted HTTPS
 and address checks (compatible with host Python 3.9+) and reports the result for
 each upstream. The private library is shared across wrappers at
-`${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors`. On Windows the managed
+`${XDG_DATA_HOME:-$HOME/.local/share}/hull-mirrors`. On Windows the managed
 launcher uses that directory inside Podman Machine. A catalog name refers to a
 profile under the protected release's `setup/mirror-catalog/`.
 
@@ -307,15 +307,15 @@ contains only routing information.
 
 In a mirror-enabled session (`mirror` or `provider` mode), installed profiles
 marked as defaults are selected in name order. A project can select other
-installed profiles in `.sandbox-mirrors.json` at its workspace root. The file
+installed profiles in `.hull-mirrors.json` at its workspace root. The file
 contains a single `profiles` array. Selections from the file follow its array
 order, with matching default toolchain declarations (`registries`) appended in
 toolchain name order. The launcher keeps the first occurrence of each name,
-warns about uninstalled names requested by `.sandbox-mirrors.json`, silently
+warns about uninstalled names requested by `.hull-mirrors.json`, silently
 omits uninstalled names declared only by toolchain `registries`, and reports
 the selected revisions. Edits apply to subsequent sessions. Existing installed
 catalog toolchains can be refreshed to pick up updated `registries` and `notes`
-by rerunning `claude-container --container-toolchain add <name>`.
+by rerunning `hull-amber --hull-toolchain add <name>`.
 
 For DNF, configure a scenario repository with `baseurl` pointing to the
 active local mirror URL and `gpgcheck=1`. Set `gpgkey` to the distribution or
@@ -344,18 +344,18 @@ The catalog ships Rocky Linux 9 x86_64 BaseOS, AppStream and Extras under
 x86_64. After installing it, use the `core` local route and append the
 `/al2023/core/guids/<guid>/x86_64/` path from its catalog `base_url`.
 When reviewing a new AL2023 release, review its upstream prefixes in
-`sandbox-container` before updating the catalog.
+`hull-core` before updating the catalog.
 
 The catalog also ships four opt-in (`default: false`) public language profiles:
 `maven-central`, `pypi`, `npm` and `crates-io`. Add them by name with
-`claude-container --container-mirror add <name>` and verify with
-`claude-container --container-mirror verify`. Matching language toolchains in
+`hull-amber --hull-mirror add <name>` and verify with
+`hull-amber --hull-mirror verify`. Matching language toolchains in
 the catalog declare these profile names in `registries` and print mirror
 guidance when added.
 
 With an active Maven upstream (`maven-central`), the launcher sets Maven 3.9's
 `MAVEN_ARGS` to the generated settings path. To select it explicitly, pass
-`mvn --settings /opt/sandbox-egress/client/maven-settings.xml`. The settings
+`mvn --settings /opt/hull-egress/client/maven-settings.xml`. The settings
 apply to dependency and plugin repositories for the Maven invocation.
 
 For PyPI (`pypi`), use the index origin root as `base_url` and approve any
@@ -370,7 +370,7 @@ Use a lockfile generated with the active mirror settings, or a lockfile whose
 resolved URLs already point within its approved routes. Rejecting registry
 write requests is part of the mirror policy.
 
-For Cargo (`crates-io`), use `cargo --config /opt/sandbox-egress/client/cargo.toml fetch`.
+For Cargo (`crates-io`), use `cargo --config /opt/hull-egress/client/cargo.toml fetch`.
 The generated file selects the approved sparse index and replaces the default
 crates.io source. Approve the crate download prefix under `artifact_bases`.
 
@@ -413,10 +413,10 @@ small approved module index when the first prefix is a broad host or org prefix:
 
 Default native Linux paths (in the guest when using Podman Machine):
 
-- Installation: `$HOME/.local/lib/claude-container` on native Linux storage.
-- Command: `$HOME/.local/bin/claude-container`.
-- Egress state: `$HOME/.local/state/claude-egress`.
-- Optional fresh isolated home: `$HOME/.local/share/claude-container/home`.
+- Installation: `$HOME/.local/lib/hull-amber` on native Linux storage.
+- Command: `$HOME/.local/bin/hull-amber`.
+- Egress state: `$HOME/.local/state/hull-amber-egress`.
+- Optional fresh isolated home: `$HOME/.local/share/hull-amber/home`.
 
 The source may be on a Windows mount. Installation and executable guard output
 need native Linux storage with protected ancestors. On the desktop launchers,
@@ -480,9 +480,9 @@ Use the absolute completion command, or add its directory to PATH yourself:
 
 ```bash
 cd /path/to/my-project
-"$HOME/.local/bin/claude-container"
-"$HOME/.local/bin/claude-container" --container-shell
-"$HOME/.local/bin/claude-container" --container-setup
+"$HOME/.local/bin/hull-amber"
+"$HOME/.local/bin/hull-amber" --hull-shell
+"$HOME/.local/bin/hull-amber" --hull-setup
 ```
 
 Setup does not edit shell startup files. If the command directory is absent from
@@ -513,7 +513,7 @@ Existing dispatchers from before this path-check protocol are upgraded
 atomically by setup. Such a dispatcher can still request help/setup, but normal
 launch against the new helper fails closed until the upgrade. Run setup from the
 updated checkout to install both matching components; no image refresh is needed.
-Direct `claude-container.sh` retains its existing environment-based behavior and
+Direct `hull-amber.sh` retains its existing environment-based behavior and
 does not load a global configuration. Managed help bypasses preferences and
 Python, including when preferences are corrupt. Setup rerun uses saved choices;
 to repair invalid JSON, first review/restore the affected file or use a reviewed
@@ -523,7 +523,7 @@ Rerunning from the installed command reconfigures that installed source version.
 To install updated source, run setup from the reviewed updated checkout and
 select the same installation root. Runtime images use distinct candidate tags;
 proxy references are immutable IDs. An explicitly authorized ordinary
-`--container-build` still operates on the selected named runtime image and is
+`--hull-build` still operates on the selected named runtime image and is
 separate from setup's release transaction.
 
 The previous release is retained. For rollback, stop setup updates, take the
@@ -553,7 +553,7 @@ recreate a retired command or adapt an older launch helper's interface.
 
 ## macOS and Windows with Podman Machine
 
-The desktop launchers use the dedicated rootless `sandboxes` Podman Machine
+The desktop launchers use the dedicated rootless `hull` Podman Machine
 by default. Setup creates it if missing. The first wrapper invocation starts
 the stopped machine, concurrent wrappers share it, and the last session stops
 it. If another Podman Machine is running, stop it before using the dedicated
@@ -561,14 +561,14 @@ one. The host command and guest setup retain access to the terminal throughout.
 
 | Host | Setup command from the checkout | Host sandbox data root |
 | --- | --- | --- |
-| macOS | `./claude-container.sh --container-setup` | `~/.config/sandboxes` |
-| Windows | `.\claude-container.ps1 --container-setup` | `%USERPROFILE%\.config\sandboxes` |
+| macOS | `./hull-amber.sh --hull-setup` | `~/.config/hull` |
+| Windows | `.\hull-amber.ps1 --hull-setup` | `%USERPROFILE%\.config\hull` |
 
-In shared mode, `claude-container/config/` under that root is mounted at
-`/claude-home/.claude`. The isolated mode mounts `claude-container/state/`
-at `/claude-home`. Shared OpenSpec configuration and mirror profiles live
+In shared mode, `hull-amber/config/` under that root is mounted at
+`/hull-home/.claude`. The isolated mode mounts `hull-amber/state/`
+at `/hull-home`. Shared OpenSpec configuration and mirror profiles live
 under `shared/`. The host also stores portable, non-secret setup defaults in
-`claude-container/preferences.json` and normalized toolchain recipes in
+`hull-amber/preferences.json` and normalized toolchain recipes in
 `shared/toolchains/`. macOS shares the data through `virtiofs` at the
 same absolute path. Windows verifies the user-only NTFS ACL and path before
 mapping the directory into WSL through `drvfs`.
@@ -584,9 +584,9 @@ toolchains after activation.
 Use an LF checkout on a Windows drive and run setup in an interactive
 PowerShell terminal. The Windows entry discovers the machine's WSL
 distribution and non-root user through Podman. Set
-`CLAUDE_CONTAINER_WINDOWS_MACHINE` to select another machine,
-`CLAUDE_CONTAINER_WSL_DISTRO` or `CLAUDE_CONTAINER_WSL_USER` for an
-explicit guest selection, and `CLAUDE_CONTAINER_WSL_INSTALLATION` for
+`HULL_AMBER_WINDOWS_MACHINE` to select another machine,
+`HULL_AMBER_WSL_DISTRO` or `HULL_AMBER_WSL_USER` for an
+explicit guest selection, and `HULL_AMBER_WSL_INSTALLATION` for
 a custom native Linux installation path. WSL manages VM resources and drives.
 
 Setup and launch run inside the machine's systemd namespaces with its rootless
@@ -595,12 +595,12 @@ user runtime directory, terminate that distribution with
 `wsl --terminate <distro>` and retry through the wrapper. The machine's
 Linux user needs passwordless `sudo` to enter those namespaces.
 
-`--container-install` copies the required files to
-`%LOCALAPPDATA%\Programs\claude-container`, adds it to the user
+`--hull-install` copies the required files to
+`%LOCALAPPDATA%\Programs\hull-amber`, adds it to the user
 `PATH` and runs basic setup from that copy. The installed command also
-accepts `--container-advanced-setup`. Start `claude-container` from a
+accepts `--hull-advanced-setup`. Start `hull-amber` from a
 project in a new PowerShell terminal. If you postponed account login, run
-`claude-container auth login --claudeai`. For the API method, set
+`hull-amber auth login --claudeai`. For the API method, set
 `$env:ANTHROPIC_API_KEY` before invoking the managed command.
 
 See [the Windows guide](windows.md) for setup, machine selection, host CA
@@ -617,7 +617,7 @@ provider mode, the confined proxy deny path. ABI query success alone is not
 accepted. Failure prevents activation and returns nonzero.
 
 When the smoke launch fails, or does not confirm readiness, setup prints the
-last lines of the wrapper's standard error, labeled `claude-container: smoke:`,
+last lines of the wrapper's standard error, labeled `hull-amber: smoke:`,
 before `setup incomplete`. For example, a wrapper refusal of a state directory
 appears there. The excerpt holds at most 5 non-empty lines of at most 2048
 characters, with control characters removed. A successful smoke prints none of
@@ -639,14 +639,14 @@ codes, credential-bearing URLs or tokens. Login cancellation/failure leaves a
 ready sandbox with authentication pending. To log in later:
 
 ```bash
-"$HOME/.local/bin/claude-container" auth login --claudeai
+"$HOME/.local/bin/hull-amber" auth login --claudeai
 ```
 
 API setup does not collect or save an API key. Provider launches with the
 `anthropic-api` profile forward `ANTHROPIC_API_KEY` by name; the
 `anthropic-account` profile never receives it. Supply that variable through
 your normal private secret mechanism when launching. Unrestricted sessions
-forward no API key unless `CLAUDE_CONTAINER_ENV_VARS=ANTHROPIC_API_KEY` lists it.
+forward no API key unless `HULL_AMBER_ENV_VARS=ANTHROPIC_API_KEY` lists it.
 Setup performs no paid model request. Shell/version smoke, account login and
 authenticated model-response evidence remain separate.
 

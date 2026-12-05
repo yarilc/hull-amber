@@ -7,10 +7,10 @@ ARG CLAUDE_CODE_VERSION=2.1.325
 ARG OPENSPEC_VERSION=2.0.0
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    CLAUDE_CONFIG_DIR=/claude-home/.claude \
+    CLAUDE_CONFIG_DIR=/hull-home/.claude \
     EDITOR=nano \
     VISUAL=nano \
-    HOME=/claude-home \
+    HOME=/hull-home \
     DISABLE_AUTOUPDATER=1
 
 # Debian packages are fetched only over verified HTTPS, so builds need no outbound
@@ -58,9 +58,9 @@ RUN --mount=type=secret,id=build-ca,required=false \
     && echo 'unset historylog' >> /etc/nanorc \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /root/.npm \
-    && mkdir -p /claude-home /workspace \
-    && chmod 1777 /claude-home
+    && mkdir -p /hull-home /workspace \
+    && chmod 1777 /hull-home
 
 WORKDIR /workspace
-COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/
+COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/
 ENTRYPOINT ["claude"]
