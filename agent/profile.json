@@ -6,6 +6,7 @@
   "env_prefix": "CLAUDE_CONTAINER",
   "label_namespace": "io.claude-container",
   "identifiers": ["claude", "anthropic"],
+  "harness": {"name": "Claude Code", "vendor": "Anthropic"},
   "images": {
     "agent": "localhost/claude-code",
     "proxy": "localhost/claude-egress",
