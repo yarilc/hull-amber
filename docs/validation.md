@@ -18,8 +18,21 @@ The checks ran in a Claude Code session on Linux aarch64 with independent Haiku 
 ### Follow-up after closure
 
 - On WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh ../hull-amber sandbox-ref-58 hull-ref-1`: pending.
-- On Apple Silicon, the Darwin dispatch checklist of `docs/macos.md` and a first `--hull-setup`: pending.
+- On Apple Silicon, a first `--hull-setup` and a session: passed on 2026-12-06 (see the live session below). The rest of the host-side checklist of `docs/macos.md` is pending: refusal while `podman-machine-default` runs, machine auto-stop after the last session, abrupt-kill recovery, the sizing replacement prompt, host CA trust, and `offline` and `mirror` qualification.
 - On Windows PowerShell 5.1, `tools/windows-validate.ps1` from `hull-core` and a first `--hull-install`: pending.
+
+### Live session after closure (2026-12-06, checked from inside the session)
+
+The session ran on the dedicated `hull` Podman Machine (Fedora 45, kernel `7.2.11-300.fc45.aarch64`, rootless `libkrun`) on Apple Silicon, created by the first `--hull-setup` after the rename. Up to three wrapper sessions shared it at once.
+
+| Check | Result |
+| --- | --- |
+| Session | `hull-amber` running Claude Code 2.1.325 in provider mode (policy `anthropic-2026-11-08-v2`). PID 1 is `/opt/hull-egress/guard --provider`. |
+| Names and paths | `HOME=/hull-home`, `CLAUDE_CONFIG_DIR=/hull-home/.claude`, `XDG_RUNTIME_DIR=/tmp/hull-runtime`, `/opt/hull-egress` present. No `/opt/sandbox-egress`, and no `SANDBOX_*` or `CLAUDE_CONTAINER_*` variable. |
+| Isolation and budgets | `CapEff` 0, `NoNewPrivs` 1, seccomp mode 2. The cgroup budgets are 1024 processes, 6 GiB of memory and 4 CPUs. |
+| Data | The operator's Claude Code configuration and project memory from the pre-rename installation were moved by hand and found at `/hull-home/.claude`. `/toolchains` is mounted. |
+| Mirror selection | The session's mirror snapshot was empty: the workspace still had `.sandbox-mirrors.json`, which the hull launchers ignore. The file was renamed to `.hull-mirrors.json` for later sessions. |
+
 ## Adoption of `sandbox-ref-58` (2026-12-05)
 
 Adopted `sandbox-container` tag `sandbox-ref-58` at
