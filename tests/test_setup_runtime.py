@@ -84,8 +84,6 @@ class SetupRuntime(unittest.TestCase):
         accepted = json.loads(record.read_text()) if record.exists() else []
         if mode == 'mirror' and mode not in accepted:
             answers += [('Acknowledge that approved mirror upstreams', 'yes')]
-        if mode == 'provider' and mode not in accepted:
-            answers += [('Acknowledge that allowed provider hosts', 'yes')]
         if mode not in ('offline', 'mirror'):
             answers += [('Authentication method', 'account')]
         answers += [('State mode', 'isolated'), ('Private isolated state directory', str(self.base / 'state')),
@@ -160,7 +158,7 @@ class SetupRuntime(unittest.TestCase):
         manual.write_text('preserve existing installation')
         code, output = self.setup_run('provider', ca=True)
         self.assertEqual(code, 0, output)
-        self.assertIn('Acknowledge that allowed provider hosts', output)
+        self.assertNotIn('Acknowledge that allowed provider hosts', output)
         self.assertIn('Run Claude account login now?', output)
         self.assertEqual(self.root.stat().st_mode & 0o777, 0o755)
         self.assertEqual(manual.read_text(), 'preserve existing installation')

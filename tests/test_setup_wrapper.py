@@ -113,8 +113,6 @@ class SetupWrapperTests(unittest.TestCase):
                   ('Network mode', value['network'])]
         if value['network'] == 'mirror':
             result += [('Acknowledge that approved mirror upstreams', 'yes')]
-        if value['network'] == 'provider':
-            result += [('Acknowledge that allowed provider hosts', 'yes')]
         if value['network'] not in ('offline', 'mirror') and PROFILE.auth:
             result += [('Authentication method', value['auth'])]
         result += [('State mode', 'isolated'), ('Private isolated state directory', str(self.base / 'state'))]
@@ -182,7 +180,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_basic_questionnaire_uses_claude_defaults_and_remembers_acceptance(self):
+    def test_basic_questionnaire_uses_claude_defaults_without_acknowledgement(self):
         command = [sys.executable, '-I', '-c', HARNESS, str(ROOT), json.dumps({'op': 'basic'})]
         installation = self.home / '.local/lib' / PROFILE.name
         acknowledgement = 'Acknowledge that allowed provider hosts'
@@ -192,10 +190,10 @@ class SetupWrapperTests(unittest.TestCase):
                      ('Trust a host CA bundle? (yes/no) [no]', '')]
         for first in (True, False):
             with self.subTest(first=first):
-                answers = ([(acknowledgement, 'yes')] if first else []) + questions
+                answers = questions
                 code, output = pty_run(command, self.env, self.workspace, answers)
                 self.assertEqual(code, 0, output)
-                self.assertEqual(acknowledgement in output, first, output)
+                self.assertNotIn(acknowledgement, output)
                 self.assertIn('Next authentication action:', output)
                 for prompt in ('Run Claude account login now?', 'Network mode [',
                                'Protected native installation directory', 'CA bundle file',
@@ -233,10 +231,10 @@ class SetupWrapperTests(unittest.TestCase):
         request = {'op': 'basic', 'ca_bundle': str(bundle)}
 
         code, output = pty_run(prefix + [json.dumps(request)], env, project,
-                               [(acknowledgement, 'yes'), *questions])
+                               questions)
         self.assertEqual(code, 0, output)
         self.assertIn('Loaded portable wrapper preferences', output)
-        self.assertIn('protected profile: anthropic-api', output)
+        self.assertIn('Remote inference uses the anthropic-api provider profile.', output)
         self.assertIn('Host CA trust (from Podman Machine setup): enabled.', output)
         self.assertNotIn('Trust a host CA bundle?', output)
         self.assertNotIn('CA bundle file', output)

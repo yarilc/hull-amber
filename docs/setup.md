@@ -130,13 +130,11 @@ Host/authority, shared-service routing and provider forwarding remain opaque;
 this does not guarantee exclusive access to Anthropic applications. Allowed
 services can still receive session data.
 
-On first use of provider mode, setup lists the allowed hosts and asks you to
-acknowledge that an allowed host can receive workspace data sent with foreign
-credentials. The mirror acknowledgement covers the visibility of allowed
-request paths and timing to approved upstreams. The two acknowledgements are
-recorded separately in the protected installation and shared by both commands.
-Declining ends basic setup or returns advanced setup to the network menu.
-See [Residual exfiltration](network-contract.md#residual-exfiltration-to-allowed-services).
+The setup plan names the provider profile used for remote inference.
+For the destinations allowed by each profile, see the README. Scripts that drive
+the setup prompts should omit the former provider acknowledgement answer.
+Both setup commands reuse the first mirror acknowledgement in the protected
+installation. Approved dependency upstreams can observe request paths and timing.
 
 The candidate image and protected release must both implement
 `tls-clienthello-sni-v2`; missing/old enforcement identity fails readiness before
