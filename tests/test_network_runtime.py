@@ -437,7 +437,7 @@ test -z "${ANTHROPIC_API_KEY+x}"
                                             env=values | {'HULL_AMBER_YOLO': yolo}, input='',
                                             text=True, capture_output=True, timeout=30)
                     self.assert_success(result)
-                    self.assertIn('2.1.325', result.stdout)
+                    self.assertIn('2.1.335', result.stdout)
             self.assertFalse(list(self.runtime.iterdir()))
 
     def test_actual_claude_bash_tool_with_synthetic_messages_api(self):

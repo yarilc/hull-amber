@@ -1,5 +1,134 @@
 # Validation record
 
+## Claude Code 2.1.335 and OpenSpec 2.3.0 image pins (2026-12-06)
+
+Change: `openspec/changes/pin-claude-code-2-1-335/`. Selects the newest stable
+npm releases at least 72 hours old at the 2026-12-06 check (verified via
+`npm view ... time --json` at `2026-12-06T03:27:16Z` and rechecked at
+`2026-12-06T08:28:49Z`; 72-hour cutoffs `2026-12-03T03:27Z` and
+`2026-12-03T08:28Z`):
+
+- `@anthropic-ai/claude-code@2.1.335`: published `2026-12-02T21:54:01.311Z`
+  (~82.6 h old at `08:28Z`; `2.1.336` at `2026-12-03T18:09:26.098Z` and `2.1.337`
+  at `2026-12-04T17:10:04.750Z` are below 72 h; npm `stable` dist-tag is
+  `2.1.332` from `2026-11-24T22:06:38.097Z`, not used under the 72-hour rule).
+- `@fission-ai/openspec@2.3.0`: published `2026-12-02T23:50:10.174Z` (~80.6 h
+  old at `08:28Z`).
+
+The base image digest is unchanged:
+`docker.io/library/node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da`
+(Node.js `v22.23.4`, which satisfies OpenSpec's `>= 22.20.0` requirement, and
+Python `3.11.2`). No shared launcher file, `agent/launcher.sh`, or rendered doc
+changed.
+
+| Image | Image ID | Reported Claude Code | Reported OpenSpec |
+| --- | --- | --- | --- |
+| Baseline (`localhost/hull-amber:latest` in fresh session engine) | Absent (no local `:latest` to tag `:previous`; host images untouched) | — (pinned `2.1.325`) | — (pinned `2.0.0`) |
+| Updated (`linux/arm64`) | `db237d82890369d404d8e89454fc236545abf34a760bb465f022b1e6b3dd1201` | `2.1.335 (Claude Code)` | `2.3.0` |
+
+Environment: Apple Silicon `hull` Podman Machine (Fedora 45, `aarch64`),
+unrestricted session calling rootless Podman `6.2.0` (`netavark`, cgroup v2
+controllers `cpu io memory pids`). Because the container's caller UID is `501`
+while `/run/user/1000/podman/podman.sock` inside the session engine is owned by
+UID `1000`, wrapper build and real-engine suites ran in disposable native Podman
+volumes with `--userns=keep-id --user 1000:1000` and a private `0700` tmpfs.
+`./hull-amber.sh --hull-build` (`HULL_AMBER_NETWORK=unrestricted
+HULL_AMBER_MAINTENANCE=1`) confirmed `build-inputs-hash`
+`e314e0645d474220ff6011d12d490cc1bc00c2a5f604c80d551fc27482a91198`. Both Debian
+`URIs:` use `https://` and `/tmp/apt-bootstrap-ca.pem` is absent. Support images
+built in the same session: `localhost/hull-amber-guard-toolchain:development`
+(`17def7afeae7...`) and `localhost/hull-amber-egress:local` (`c6cadce3fdd5...`).
+
+### Provider endpoint inventory and native control checks
+
+- **Native controls:** `claude --help` lists `--dangerously-skip-permissions`.
+  String scan of the installed `aarch64` ELF binary
+  (`BuildID[sha1]=839868c4abb05ab0aa94342974b2b6db5674de10`) confirmed all six
+  `AGENT_PROVIDER_ENV` variables: `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`
+  (63), `DISABLE_AUTOUPDATER` (22), `DISABLE_TELEMETRY` (25),
+  `DISABLE_ERROR_REPORTING` (14), `ENABLE_CLAUDEAI_MCP_SERVERS` (11), and
+  `CLAUDE_CODE_DISABLE_ARTIFACT` (8).
+- **Static HTTPS URL diff (`2.1.325` vs `2.1.335`, 2 large binary files each):**
+  - `2.1.325`: 18 distinct Anthropic/Claude hosts, 201 literal HTTPS URLs.
+  - `2.1.335`: 18 distinct Anthropic/Claude hosts, 212 literal HTTPS URLs.
+  - **Added hosts:** none. **Removed hosts:** none.
+  - Non-doc URL additions (6): `https://claude.ai/api/desktop/win32/arm64/setup/latest/redirect`,
+    `https://claude.ai/restricted?`, `https://claude.com/download`,
+    `https://downloads.claude.ai/model-catalog/v1/catalog.json`,
+    `https://microsoft365.mcp.claude.com`, `https://platform.claude.com`.
+  - Non-doc URL removals (3): `https://claude.ai/api/desktop/win32/x64/exe/latest/redirect`,
+    `https://claude.ai/customize/connectors`, `https://claude.ai/restricted`.
+  - Required hosts are unchanged (`api.anthropic.com:443` and
+    `platform.claude.com:443`); policy revision remains `anthropic-2026-11-08-v2`
+    (`skip_specs: true`).
+- **Credential-free probe:** `GET /api/oauth/usage` returned HTTP `401` on both
+  `api.anthropic.com` and `platform.claude.com`.
+- **Dummy-key logging-proxy runs:**
+  - Under a locally qualified provider session (`controlled-api` mapping
+    `api.anthropic.com:443` to a loopback synthetic TLS Messages API, guard
+    `abi3-seccomp-mux-v2`, `abi=10`, `filter=native-aarch64-v1`, policy digest
+    `0d35d8af...`, no `ANTHROPIC_BASE_URL` override), `claude -p` completed
+    `fixture-tool-operation` and ran the Bash tool (`actual-claude-tool-ok`)
+    with **9 CONNECT attempts**, all to `api.anthropic.com:443` and zero to any
+    other host. Separate `CONNECT` probes to `platform.claude.com:443`,
+    `claude.ai:443`, and `claude.com:443` returned HTTP `502` with
+    `policy-denied` logged in `denials.jsonl`.
+  - In an isolated `--network=none` container with a loopback logging proxy and
+    all six `AGENT_PROVIDER_ENV` variables plus a dummy `ANTHROPIC_API_KEY`,
+    `claude -p ping --max-turns 1` (20 s cap) made **16 CONNECT attempts**, all
+    strictly to `api.anthropic.com:443`.
+
+### Offline OpenSpec 2.3.0 round trip
+
+Inside `localhost/hull-amber:latest` (`--network=none --read-only --cap-drop=all
+--security-opt=no-new-privileges`), `openspec init --scope project --tools none`,
+`openspec new change roundtrip-check` (with `skip_specs: true`),
+`openspec validate --all --strict --json`, and `openspec list --json` all passed
+offline without creating `/hull-home/.agents`.
+
+### Upstream behavior notes
+
+- **OpenSpec `2.1+` default global scope:** `openspec init` defaults to
+  `~/.agents/skills/`, which sits on the ephemeral `/hull-home` tmpfs in
+  shared-state mode (only `.claude` and `.config/openspec` persist). Inside
+  `hull-amber` sessions, pass `--scope project` to `openspec init` and decline
+  global migration during `openspec update`.
+- **Claude Code `2.1.333`–`2.1.335` `--allowedTools`/`--tools`:** multi-value
+  space-separated arguments can halt startup; user scripts or aliases passing
+  these flags should use a single quoted comma-separated string (fixed upstream
+  in `2.1.337`). `hull-amber` itself does not pass these flags.
+- **npm distribution deprecation:** Anthropic lists global npm installation of
+  `@anthropic-ai/claude-code` as deprecated; this change keeps npm as a pure
+  pin bump.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| Baseline (unchanged tree, private `0700` scratch under workspace): `test_image_pins`, `test_reference_copy`, `test_alignment`, `test_agent_profile`, `test_wrapper`, `test_setup_wrapper` | 78 ran: 76 passed, 2 failed (`ProviderTests` `status=ineligible` because the fake engine advertises `amd64` on `aarch64`, matching `hull-ref-1` baseline). |
+| `tests.test_image_pins` (updated pins) | 8 passed in 0.083 s (all mutation tests rejected). |
+| Post-change host unit shard (16 modules, private `0700` scratch) | 206 ran: 203 passed, 3 failed (the 2 baseline `ProviderTests` + `test_trusted_paths_and_immutable_snapshot` `native bootstrap architecture mismatch`, all preexisting `amd64`-fixture-on-`arm64` findings). |
+| Container unit shard (`test_setup`, `test_launcher`, `test_macos_launcher`, `test_toolchains`, `test_session`, `test_qualification`, `test_dependency_mirror`, `--network=none`, private `0700` tmpfs) | 468 ran: 437 passed, 9 skipped, 22 distinct failing/erroring methods (all preexisting `amd64`-fake-engine/`arm64` and SELinux mock findings; `test_macos_launcher`, `test_qualification`, `test_dependency_mirror` passed 100%). |
+| Real-engine `test_network_runtime.py` (`uid 1000:1000`) | **7 passed, 0 failed** in 252.3 s (including native Claude `2.1.335` Bash tool against synthetic Messages API, `policy=anthropic-2026-11-08-v2` digest `eb5c8f2f...`). |
+| Real-engine `test_qualification.py` (`uid 1000:1000`) | **54 passed, 0 failed** in 87.8 s. |
+| Real-engine `test_runtime.py` (`uid 1000:1000`) | **19 passed, 0 failed**, 1 skipped (`SessionEngineTests`: no nested `hull-amber-engine:latest`) in 122.2 s. |
+| Real-engine `test_setup_runtime.py` (`uid 1000:1000`) | 2 ran: 1 passed (`test_unrestricted_fresh_setup_and_shell`), 1 failed (`test_fresh_provider_new_terminal_rerun_offline_and_failed_update` compiled guard and built candidates, then stopped at expected nested-engine limitation: `the qualification container engine did not answer as a rootless engine`). |
+| Real-engine `test_guard.py` (`HULL_GUARD_TESTS=1`, `uid 1000:1000`) | 26 ran: 23 passed, 1 skipped (`--guard-idle`), 2 preexisting environment/arch failures (`AF_VSOCK` `EPERM` in unguarded control; `guard_runtime_fixture.py` checks x86_64 syscall 41 returning `EFAULT` on `aarch64`). |
+| Real-engine `test_network_feasibility.py` (`uid 1000:1000`) | TLS through loopback relay and Unix socket passed; `/sys/class/net` reported `['lo', 'eth0']` under nested session engine. |
+| `legacy-names.py`, `bash -n`, `git diff --check`, `openspec validate pin-claude-code-2-1-335 --strict` | Passed (exit 0). |
+| `bash ../hull-core/tools/shellcheck.sh .` | 1 preexisting warning in untouched `launcher/core.sh:1381` (`SC2154`); 0 new findings. |
+
+### Operator smoke test (2026-12-06)
+
+The operator refreshed `hull-amber` on the Apple Silicon host and reported that
+a live smoke test with the updated image succeeded.
+
+### Follow-up
+
+- Run `hull-amber --hull-setup` (or `--hull-qualify`) on any remaining hosts after pulling `main` (runtime image identity changes).
+- Run operator authenticated checks where not yet covered (token refresh and `ANTHROPIC_API_KEY`).
+- On native Linux/WSL `x86_64`, rerun `--setup-runtime`, `--guard`, and `--network-feasibility` outside a nested session engine to clear the environment-only items above.
+
 ## Adoption of `hull-ref-1` (2026-12-05)
 
 Adopted `sandbox-ref-58` through `hull-ref-1`, commit `e4a84058fdcea5df4059d3fb49b1bbb5c6efb9dd`, and renamed the wrapper to `hull-amber` (workspace change `rename-to-hull`). The propagation tool updated the changed shared files and moved the manifest to `hull-ref-1` with the `hull-core` sibling. The README and six guides match the tag's rendered output with the new profile, which declares the Claude Code harness.

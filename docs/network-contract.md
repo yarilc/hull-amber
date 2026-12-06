@@ -362,6 +362,9 @@ named operator profile is required to re-add them. Both setup commands show this
 protected installation and reuse the recorded acknowledgement.
 The 2026-11-18 endpoint inventory of CLI 2.1.325 confirmed the same required
 hosts for both base profiles. See the [validation record](validation.md#claude-code-21325-and-openspec-200-image-pins-2026-11-18).
+The 2026-12-06 endpoint inventory of CLI 2.1.335 confirmed the same 18 Anthropic
+and Claude hostnames and the same required hosts for both base profiles. See the
+[validation record](validation.md#claude-code-21335-and-openspec-230-image-pins-2026-12-06).
 The disclosure and the host reduction do not prevent the channel; only offline
 mode removes it.
 
