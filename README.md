@@ -96,7 +96,7 @@ Restricted modes never fall back to `unrestricted` automatically.
 | `account` | `hull-amber auth login --claudeai` | `api.anthropic.com`, `platform.claude.com` |
 | `api` | export `ANTHROPIC_API_KEY` (Windows: `$env:ANTHROPIC_API_KEY`) | `api.anthropic.com` |
 
-> **Provider mode limit (residual exfiltration):** destination and TLS SNI binding cannot distinguish your credentials from attacker-supplied ones, so any allowed host listed above can receive workspace data sent with a foreign API key or account. Neither this disclosure nor reducing allowed hosts removes that channel; only `offline` mode starts without any external channel.
+Remote inference sends prompts and selected context to the configured provider. Offline and mirror modes cannot reach a hosted model. See the [network contract](docs/network-contract.md#remote-inference-and-data-confidentiality).
 
 ## Claude Notes
 
@@ -168,4 +168,4 @@ editor, so `/memory` works inside the container.
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md)
 
-Shared components and user guides adopted from `hull-core` `hull-ref-1`.
+Shared components and user guides adopted from `hull-core` `hull-ref-2`.

@@ -688,17 +688,16 @@ Host-side guard probes run by restricted-session preparation and qualification S
 - **WHEN** the guard probe exits with a nonzero status
 - **THEN** the caller stops with a message that names the guard probe, its status and the Landlock ABI or standard I/O requirement, instead of failing without output
 
-### Requirement: Residual exfiltration disclosure
-Provider help, setup guidance, the README and the network contract SHALL state that destination and SNI binding cannot distinguish the operator's credentials from attacker-supplied ones. Each allowed host can therefore receive workspace data sent with a foreign API key or account. The documentation SHALL name the hosts of each base profile. It SHALL NOT present the disclosure or the host reduction as preventing this channel. The launcher core SHALL print the provider help from the profile and the default policy, so the help names the same hosts the policy allows.
+### Requirement: Provider access for remote inference
+For profiles with authentication methods the launcher help and README SHALL explain provider access for remote inference, list the approved hosts of each base profile and identify offline and mirror modes as lacking hosted model access. The network contract SHALL explain the scope of destination filtering within end-to-end TLS.
 
 #### Scenario: Operator reads the provider limits
-- **WHEN** an operator reads the provider help, README or network contract
-- **THEN** the foreign-credential channel is described for `api.anthropic.com` and every other allowed host of the selected profile
-- **AND** the text states that only offline mode removes the channel
+- **WHEN** an operator reads the network contract
+- **THEN** it explains that the selected service receives prompts and selected context and that destination filtering does not enforce the account or request contents
 
 #### Scenario: Help follows the policy
-- **WHEN** `--hull-help` runs
-- **THEN** the provider disclosure names `api.anthropic.com` for `anthropic-api` and `api.anthropic.com` and `platform.claude.com` for `anthropic-account`, as listed in `agent/policies/default.json`
+- **WHEN** the default policy lists multiple hosts for a profile
+- **THEN** help lists each of those hosts under that profile
 
 ### Requirement: Credential-injecting interception remains unimplemented
 The network contract SHALL describe credential-injecting TLS interception as a separately evaluated option only. In that option the proxy holds the credentials and the agent never sees them. The contract SHALL state that it conflicts with the no-decryption guarantee, and that it requires an explicit operator decision and its own change before implementation. The proxy SHALL NOT decrypt, terminate or re-sign provider TLS.
