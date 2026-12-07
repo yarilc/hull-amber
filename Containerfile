@@ -53,8 +53,9 @@ RUN --mount=type=secret,id=build-ca,required=false \
         xz-utils \
         zip \
     && rm -f /tmp/apt-bootstrap-ca.pem \
+    && if [ -s /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi \
     && npm install --global --omit=dev "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
-        "@fission-ai/openspec@${OPENSPEC_VERSION}" \
+    && npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
     && echo 'unset historylog' >> /etc/nanorc \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /root/.npm \
