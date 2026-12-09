@@ -3964,6 +3964,7 @@ main specs. The `agent_help` text moved verbatim to `agent/help.txt` and
 | --- | --- |
 | `HULL_TEST_TMPDIR=/Volumes/SSD1/Workspace/sandboxes/.amber-ref13-tmp python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 61 tests (60 passed, 1 skipped, 0 failed). |
 | `python3 -I ../hull-core/tools/legacy-names.py .` | Passed (exit 0, 0 findings). |
+| Offline schema 3 recipe check (`python3 /Volumes/SSD1/Workspace/sandboxes/.release-ref13-logs/schema3-check.py`) | Passed: a schema 3 recipe with clean state is accepted, and a `.config/acli/cache` state path is refused naming the Rovo Dev owner; 17 family reserved paths loaded from the adopted `setup/family-paths.json`. |
 | `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-13 --check` | Passed (exit 0), after rendering README, docs and `help/` with the same command without `--check`. |
 | `git diff --check` | Passed (exit 0). |
 | `bash -n hull-amber.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh tests/image-smoke.sh` | Passed (exit 0). |
