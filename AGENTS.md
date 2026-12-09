@@ -58,8 +58,10 @@ Claude Code:
 - `setup/` contains host-only interactive preparation, declarative managed
   preferences, the exec-based launcher, a sandbox smoke check, the operator
   toolchain library (`setup/toolchains.py`, mounted read-only at `/toolchains`),
-  and the operator dependency mirror library (`setup/mirrors.py`). Recipes and
-  mirror profiles are files the operator passes by path; no catalog is bundled.
+  with the family reserved-path table `setup/family-paths.json` that toolchain
+  state is checked against, and the operator dependency mirror library
+  (`setup/mirrors.py`). Recipes and mirror profiles are files the operator
+  passes by path; no catalog is bundled.
 
 ## Shared and agent-specific files
 
@@ -350,10 +352,9 @@ Host CA trust is opt-in. Mount only the selected CA bundle file, read-only, at
 `/hull-home/ca/bundle.pem`. Never mount the host certificate directory
 (`/etc/ssl/certs/`), and never make it writable from the container.
 
-Keep `~/.claude`/`CLAUDE_CONFIG_DIR` and shared host OpenSpec configuration as
-the native Linux defaults. On managed macOS and Windows launches, use the
-verified host sandbox root for default Claude state and OpenSpec
-configuration. Nonempty `HULL_AMBER_STATE_DIR` selects an isolated writable
+Keep `~/.claude`/`CLAUDE_CONFIG_DIR` as the default shared state; the wrapper
+shares no other host directory. On managed macOS and Windows launches, use the
+verified host sandbox root for default Claude state. Nonempty `HULL_AMBER_STATE_DIR` selects an isolated writable
 home and conflicts with nonempty host `CLAUDE_CONFIG_DIR`. Create private state,
 validate ownership/access/modes, and reject isolated configuration paths escaping
 that home. Do not recursively repair permissions or import credentials. Keep

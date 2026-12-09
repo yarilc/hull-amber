@@ -2,13 +2,17 @@
 # Run through wrapper shell mode with synthetic state and the standard policy.
 set -Eeuo pipefail
 [[ $(id -u) != 0 ]]
-for tool in claude openspec bash git python3 bwrap podman rg nano curl jq \
+for tool in claude bash git python3 bwrap podman rg nano curl jq \
     tar bzip2 zip unzip file ps find patch diff awk xz sed grep less; do
     command -v "$tool" >/dev/null
 done
+# OpenSpec comes from the operator toolchain library, never from the image.
+if command -v openspec >/dev/null; then
+    printf 'Unexpected tool in the image: openspec\n' >&2
+    exit 1
+fi
 claude --version
 claude --help >/dev/null
-openspec --version
 python3 --version
 bwrap --version
 nano --version >/dev/null

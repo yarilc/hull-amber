@@ -16,7 +16,7 @@ AGENT_COMMAND=claude
 AGENT_EXEC=/usr/local/bin/claude
 AGENT_CONFIG_DIR_ENV=CLAUDE_CONFIG_DIR
 AGENT_CONFIG_HOME=.claude
-AGENT_SHARED_DIRS=(.config/openspec)
+AGENT_SHARED_DIRS=()
 AGENT_PRIVATE_SHARED_DIRS=0
 AGENT_APPROVAL_BYPASS_ENV=HULL_AMBER_YOLO
 AGENT_EXEC_TMP=0
@@ -30,11 +30,6 @@ AGENT_PROVIDER_ENV=(CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDAT
     DISABLE_ERROR_REPORTING=1 ENABLE_CLAUDEAI_MCP_SERVERS=false CLAUDE_CODE_DISABLE_ARTIFACT=1)
 AGENT_UNSET_ENV=()
 AGENT_RESERVED_ENV=()
-
-agent_help() {
-    printf '  HULL_AMBER_YOLO             enable --dangerously-skip-permissions: 1, true or yes\n'
-    printf '                          (default: disabled; never applied in shell mode)\n'
-}
 
 # HULL_AMBER_YOLO: Claude's own approval bypass; the core skips it in shell mode.
 agent_approval_bypass() {

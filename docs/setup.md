@@ -449,10 +449,10 @@ the caller, permit read/write/traverse access and deny all group/other
 permissions. For state on a Windows drive, the Windows entry verifies private
 NTFS access before the guest admits it under the host sandbox root. Whether
 shared directories (the profile's `native.shared_dirs`;
-for Claude `~/.config/openspec`) must also be private depends on the optional
+the wrapper declares none) must also be private depends on the optional
 profile field `native.private_shared_dirs`:
 
-- `false`, the default and Claude's value: shared directories are created
+- `false`, the default and the wrapper's value: shared directories are created
   privately when missing and must be accessible. Existing modes are kept.
 - `true`: the wrapper refuses non-private shared directories. Setup then checks
   them the same way as the configuration directory, before any image work.

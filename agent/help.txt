@@ -1,0 +1,2 @@
+  HULL_AMBER_YOLO             enable --dangerously-skip-permissions: 1, true or yes
+                          (default: disabled; never applied in shell mode)

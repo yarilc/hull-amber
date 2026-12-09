@@ -7,31 +7,32 @@ Preserve compatible shared Claude state while offering explicit application-home
 ## Requirements
 
 ### Requirement: Compatible shared state by default
-With `HULL_AMBER_STATE_DIR` unset or empty, the wrapper SHALL mount Claude and OpenSpec configuration read/write below a 512 MiB ephemeral tmpfs home.
-- Claude configuration SHALL mount at `/hull-home/.claude`. Its source is `CLAUDE_CONFIG_DIR` when supplied, `<host_root>/<wrapper>/config` on a managed Podman Machine, or `$HOME/.claude` on native Linux.
-- OpenSpec configuration SHALL mount at `/hull-home/.config/openspec`. Its source is `<host_root>/shared/.config/openspec` on a managed Podman Machine or `$HOME/.config/openspec` on native Linux.
-
-Other home content SHALL disappear with the session. The wrapper SHALL NOT create unused host cache or share directories.
+With `HULL_AMBER_STATE_DIR` unset or empty, the wrapper SHALL mount `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` (or `<host_root>/<wrapper>/config` when a host sandbox data directory is active and no override is set) read/write at `/hull-home/.claude`, below an ephemeral tmpfs home. Other home content, except toolchain state, SHALL disappear with the session, and the wrapper SHALL NOT create unused host cache or share directories.
 
 #### Scenario: Existing default profile
 - **WHEN** no state or Claude configuration override is selected on native Linux
-- **THEN** the existing host `~/.claude` and OpenSpec configuration are the shared persistent sources
+- **THEN** host `~/.claude` is the shared persistent source
 
 #### Scenario: Host-backed shared profile on Podman Machine
 - **WHEN** no override is selected and the session launches through the macOS or Windows entry with `<host_root>` active
-- **THEN** `<host_root>/hull-amber/config` supplies Claude's configuration and credentials, and `<host_root>/shared/.config/openspec` supplies OpenSpec configuration across wrappers
-- **AND** these directories remain available after recreating the Podman Machine and rerunning setup
+- **THEN** `<host_root>/<wrapper>/config` supplies Claude's configuration and credentials
+- **AND** they remain available after recreating the Podman Machine
 
 #### Scenario: Custom shared Claude directory
 - **WHEN** `CLAUDE_CONFIG_DIR` names a custom directory and isolated state is not selected
-- **THEN** that directory supplies Claude state and the applicable host or Linux shared OpenSpec configuration remains mounted
+- **THEN** that directory supplies Claude state and no host OpenSpec directory is mounted
+
+#### Scenario: Host OpenSpec configuration is not shared
+- **WHEN** the host has `~/.config/openspec` and a shared-state session starts
+- **THEN** the session has no mount from that directory
+- **AND** `/hull-home/.config/openspec` persists only when an installed toolchain declares it as state
 
 #### Scenario: Ephemeral home content
 - **WHEN** a shared-state session writes a file directly in `/hull-home`
 - **THEN** the write succeeds and the file is absent in the next session
 
 ### Requirement: Explicit isolated application home
-A nonempty `HULL_AMBER_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing Claude state, OpenSpec configuration, caches, and other home data. The wrapper SHALL NOT add shared host Claude or OpenSpec configuration mounts in this mode. A simultaneous nonempty host `CLAUDE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
+A nonempty `HULL_AMBER_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing Claude state, toolchain state, caches, and other home data. The wrapper SHALL NOT add shared host Claude configuration or toolchain state mounts in this mode. A simultaneous nonempty host `CLAUDE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
 
 #### Scenario: Fresh isolated profile
 - **WHEN** a dedicated state directory is selected and host `CLAUDE_CONFIG_DIR` is unset or empty
@@ -77,22 +78,22 @@ The wrapper SHALL create selected state directories with user-only permissions a
 - **THEN** startup fails before image operations with a prefixed error naming the directory that could not be created
 
 ### Requirement: Resolved state paths and isolation scope
-The wrapper SHALL resolve selected state sources to physical absolute paths. `HULL_AMBER_STATE_DIR` and `CLAUDE_CONFIG_DIR` SHALL be absolute and free of colon, CR and LF, checked before any engine operation. In isolated mode, every configuration child and the CA mount parent SHALL resolve within that home and be private. Escaping configuration symlinks SHALL fail. Documentation SHALL distinguish application-state isolation from access granted independently by workspace mounts or socket delegation.
+The wrapper SHALL resolve state sources to physical absolute paths. `HULL_AMBER_STATE_DIR` and the configuration override SHALL be absolute and free of colon, CR and LF, checked before any engine operation. In isolated mode, configuration children and the CA mount parent SHALL stay private within the home; escaping symlinks SHALL fail. Documentation SHALL distinguish state isolation from workspace or socket access.
 
 #### Scenario: Top-level state alias
 - **WHEN** the selected state path is a symlink to an accessible private directory
 - **THEN** its resolved physical path is used as the bind source
 
 #### Scenario: Isolated configuration escapes home
-- **WHEN** `.claude` or `.config/openspec` resolves outside the selected isolated home through a symlink
+- **WHEN** `.claude` or a profile shared directory resolves outside the selected isolated home through a symlink
 - **THEN** startup fails with a path-specific isolation error
 
 #### Scenario: Unusable state path
-- **WHEN** `HULL_AMBER_STATE_DIR` or `CLAUDE_CONFIG_DIR` is relative or contains a colon
+- **WHEN** `HULL_AMBER_STATE_DIR` is relative or contains a colon
 - **THEN** startup fails before any engine query
 
 #### Scenario: Shared isolated child
-- **WHEN** an existing `.config/openspec` inside the isolated home is readable by group or others
+- **WHEN** an existing profile shared directory inside the isolated home is readable by group or others
 - **THEN** startup fails naming the directory
 
 ### Requirement: Explicit migration and reversible selection
@@ -115,7 +116,7 @@ Private state-directory creation SHALL NOT change the umask inherited by subsequ
 - **AND** the created state directories deny group and other access
 
 #### Scenario: Private creation applies in both state modes
-- **WHEN** shared Claude/OpenSpec configuration or an isolated application home and its configuration directories must be created
+- **WHEN** shared Claude configuration, toolchain state, or an isolated application home and its configuration directories must be created
 - **THEN** each directory created by those state operations has user-only permissions
 - **AND** existing private-directory validation and isolated symlink-escape rejection still apply
 

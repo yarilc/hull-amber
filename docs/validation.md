@@ -3946,3 +3946,50 @@ Follow-up after closure:
 - on WSL or the native Linux host, from `hull-core`: `bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-amber hull-ref-5 hull-ref-6`: pending
 - copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless `libkrun` using the `docs/macos.md` checklist: pending
 - on a Windows host, from `hull-core`: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`, on Windows PowerShell 5.1: pending
+
+## Adoption of hull-ref-13 (2026-12-09)
+
+Copied from `hull-core` tag `hull-ref-13` (commit `48971b7`): `launcher/core.sh`, `launcher/macos/entry.py`, `launcher/windows/core.ps1`, `network/control.py`, `network/mirror.py`, `network/mirror_policy.py`, `network/proxy.py`, `network/qualification_records.py`, `network/session.py`, `setup/common.py`, `setup/launch.py`, `setup/mirrors.py`, `setup/toolchains.py`, `tests/fake_podman.py`, `tests/fixtures/agent/launcher.sh`, `tests/fixtures/agent/profile.json`, `tests/fixtures/shell-agent/launcher.sh`, `tests/fixtures/shell-agent/profile.json`, `tests/sandbox_profile.py`, `tests/test_alignment.py`, `tests/test_dependency_mirror.py`, `tests/test_launcher.py`, `tests/test_macos_launcher.py`, `tests/test_mirror_profiles.py`, `tests/test_network_policy.py`, `tests/test_release_packaging.py`, `tests/test_session.py`, `tests/test_setup.py`, `tests/test_tls_proxy.py`, `tests/test_toolchains.py`, `tests/windows/shim_tests.ps1`, `network/hull-fetch`, `setup/acl.py`, `setup/family-paths.json`, `setup/netlog.py`, `tests/fixtures/agent/help.txt`, `tests/fixtures/agent/help/acl.txt`, `tests/fixtures/agent/help/main.txt`, `tests/fixtures/agent/help/mirror.txt`, `tests/fixtures/agent/help/netlog.txt`, `tests/fixtures/agent/help/toolchain.txt`, `tests/fixtures/shell-agent/help.txt`, `tests/fixtures/shell-agent/help/acl.txt`, `tests/fixtures/shell-agent/help/main.txt`, `tests/fixtures/shell-agent/help/mirror.txt`, `tests/fixtures/shell-agent/help/netlog.txt`, `tests/fixtures/shell-agent/help/toolchain.txt`, `tests/test_acl.py`, `tests/test_netlog.py`.
+The `tests/test_reference_copy.py` manifest moved to the tag. Checklist map:
+`tools/test-areas.json sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`.
+Local change: `adopt-hull-ref-13`, validated strictly and archived as
+`openspec/changes/archive/2026-12-09-adopt-hull-ref-13`; its deltas updated the
+`container-isolation`, `dependency-mirror`, `macos-launcher`, `persistent-state`,
+`runtime-image`, `shared-launcher`, `toolchain-library` and `windows-launcher`
+main specs. The `agent_help` text moved verbatim to `agent/help.txt` and
+`help/` was re-rendered; OpenSpec is no longer an image package and
+`.config/openspec` is no longer a shared directory.
+
+| Check | Result |
+| --- | --- |
+| `HULL_TEST_TMPDIR=/Volumes/SSD1/Workspace/sandboxes/.amber-ref13-tmp python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | Passed: 61 tests (60 passed, 1 skipped, 0 failed). |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed (exit 0, 0 findings). |
+| `python3 -I ../hull-core/tools/render_docs.py --target . --tag hull-ref-13 --check` | Passed (exit 0), after rendering README, docs and `help/` with the same command without `--check`. |
+| `git diff --check` | Passed (exit 0). |
+| `bash -n hull-amber.sh launcher/core.sh agent/launcher.sh tests/run-runtime.sh tests/image-smoke.sh` | Passed (exit 0). |
+| `openspec validate adopt-hull-ref-13 --strict` | Passed (exit 0) before archive; archive directory `openspec/changes/archive/2026-12-09-adopt-hull-ref-13`. |
+| `openspec validate --specs --strict` | 15 specs: 3 valid, 12 report only the pre-existing `Requirement text is very long (>500 characters)` warning (39 warnings, 0 errors); strict mode exits 1 for those warnings. No warning was introduced by this adoption. |
+| `HULL_TEST_TMPDIR=/Volumes/SSD1/Workspace/sandboxes/.amber-ref13-tmp python3 -m unittest tests.test_image_pins` | Passed: 8 tests. |
+| `HULL_TEST_TMPDIR=/Volumes/SSD1/Workspace/sandboxes/.amber-ref13-tmp python3 -m unittest tests.test_setup_wrapper` | Passed: 11 tests. |
+| `HULL_TEST_TMPDIR=/Volumes/SSD1/Workspace/sandboxes/.amber-ref13-tmp python3 -m unittest tests.test_wrapper` | 9 tests: 7 passed, 2 failed. Both `ProviderTests` failures are the pre-existing session-platform limitation (`ineligible restricted platform`); the same two fail on unmodified `main` in this session. Not caused by the adoption. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable (exit 125): `localhost/hull-amber:latest` is absent and `podman` cannot pull from `localhost` (`dial tcp [::1]:443: connect: connection refused`). Not a change-caused failure. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable (exit 125): same absent image and `localhost` pull refusal. Not a change-caused failure. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable (exit 125): same absent image and `localhost` pull refusal. Not a change-caused failure. |
+| `bash tests/run-runtime.sh` | Unavailable (exit 125): same absent image and `localhost` pull refusal. Not a change-caused failure. |
+| `bash tests/run-runtime.sh --network` | Unavailable (exit 125): same absent image and `localhost` pull refusal. Not a change-caused failure. |
+
+Reference evidence for the shared checks: at `hull-core` tag `hull-ref-13`,
+`python3 -B tools/parallel_tests.py` ran the shared unit suites,
+`bash tools/powershell.sh .` reported `78 cases, 0 failed`, and `git diff
+--check`, `tools/render_docs.py --check`, `tools/legacy-names.py` and the strict
+change validation passed (see `hull-core/docs/validation.md`, release entry
+`prepare-hull-ref-13`). Its runner modes were also unavailable there because
+the reference images were absent and `localhost` pulls were refused. The shared
+SHA-256 manifest and the alignment/profile checks above cover the copied files
+in this wrapper.
+
+Follow-up after closure:
+
+- on WSL or the native Linux host, from `hull-core`: bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-amber hull-ref-12 hull-ref-13: pending
+- copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist: pending
+- on a Windows host, from `hull-core`: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1: pending

@@ -7,8 +7,11 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ('@anthropic-ai/claude-code', '@fission-ai/openspec')
+CLI_PACKAGE = '@anthropic-ai/claude-code'
 VERSION = re.compile(r'\d+\.\d+\.\d+')
+# OpenSpec comes from the operator toolchain library, never from the image.
+OPENSPEC = ('@fission-ai/openspec', 'OPENSPEC_VERSION')
+NODE_CA = 'NODE_EXTRA_CA_CERTS'
 
 
 def pins(recipe):
@@ -48,11 +51,15 @@ def violations(recipe, tested_cli):
         if not VERSION.fullmatch(version):
             found.append('package is not pinned to an exact version: ' + spec)
         seen[name] = version
-    for package in PACKAGES:
-        if package not in seen:
-            found.append('required package is not installed with a pinned version: ' + package)
+    if CLI_PACKAGE not in seen:
+        found.append('required package is not installed with a pinned version: ' + CLI_PACKAGE)
+    for name in OPENSPEC:
+        if name in recipe:
+            found.append('OpenSpec in the image: ' + name)
+    if NODE_CA in recipe:
+        found.append('Node.js CA override is not used by the image: ' + NODE_CA)
     tested = re.match(r'(\d+\.\d+\.\d+)\b', tested_cli)
-    cli = seen.get(PACKAGES[0], '')
+    cli = seen.get(CLI_PACKAGE, '')
     if not tested or tested[1] != cli:
         found.append(f'pinned CLI {cli or "(none)"} differs from policy tested.cli {tested_cli!r}')
     return found
@@ -122,18 +129,26 @@ class ImagePinTests(unittest.TestCase):
         self.assertEqual(violations(self.recipe, self.tested_cli), [])
         _, args, _ = pins(self.recipe)
         self.assertEqual(args['CLAUDE_CODE_VERSION'], self.tested_cli.split()[0])
+        self.assertNotIn('@fission-ai/openspec', self.recipe)
+        self.assertNotIn('OPENSPEC_VERSION', self.recipe)
+        self.assertNotIn(NODE_CA, self.recipe)
         self.assertRegex(self.recipe, r'(?m)^\s+DISABLE_AUTOUPDATER=1$')
 
     def test_mutated_recipes_are_rejected(self):
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
+        anchor = "    && echo 'unset historylog' >> /etc/nanorc \\\n"
+        def install(specifier):
+            return self.recipe.replace(anchor, '    && npm install --global --omit=dev --ignore-scripts '
+                                       + specifier + ' \\\n' + anchor, 1)
         cases = {
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
-            'latest package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                  '@fission-ai/openspec@latest'),
             'unversioned package': self.recipe.replace('"@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"',
                                                        '@anthropic-ai/claude-code'),
-            'version range': self.recipe.replace('ARG OPENSPEC_VERSION=2.3.0', 'ARG OPENSPEC_VERSION=^2.3.0'),
             'diverging cli': self.recipe.replace('ARG CLAUDE_CODE_VERSION=2.1.335', 'ARG CLAUDE_CODE_VERSION=2.1.336'),
+            'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
+            'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
+            'node ca export': self.recipe.replace(
+                anchor, '    && export ' + NODE_CA + '=/run/secrets/build-ca \\\n' + anchor, 1),
         }
         for name, recipe in cases.items():
             with self.subTest(name=name):
@@ -141,6 +156,10 @@ class ImagePinTests(unittest.TestCase):
                 self.assertTrue(violations(recipe, self.tested_cli))
         message = violations(cases['diverging cli'], self.tested_cli)
         self.assertTrue(any('2.1.336' in item and '2.1.335' in item for item in message), message)
+        self.assertTrue(any('OpenSpec' in item for item in violations(cases['pinned openspec'], self.tested_cli)))
+        self.assertTrue(any('OpenSpec' in item for item in
+                            violations(cases['openspec version argument'], self.tested_cli)))
+        self.assertTrue(any(NODE_CA in item for item in violations(cases['node ca export'], self.tested_cli)))
 
 
     def test_workdir_exists_in_the_image(self):
