@@ -159,7 +159,7 @@ if mechanism == 'rlimit':
     assert line.split()[2:4] == [str(pids), str(pids)], line
 print('EFFECTIVE_HARDENING_OK')
 CHECK
-git --version >/dev/null && openspec --version >/dev/null && claude --version >/dev/null
+git --version >/dev/null && ! command -v openspec >/dev/null && claude --version >/dev/null
 '''
         cases = ((dict(), (6 << 30, 4 * 10**9, 1024)),
                  (dict(HULL_AMBER_MEMORY_LIMIT='1536m', HULL_AMBER_CPU_LIMIT='1.5',

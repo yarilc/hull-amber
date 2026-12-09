@@ -39,16 +39,16 @@ The runtime image SHALL set the `EDITOR` and `VISUAL` environment variables to `
 - **THEN** the container still sets `EDITOR` and `VISUAL` to `nano`
 
 ### Requirement: Runtime image inputs are pinned
-The image recipe SHALL install exact versions of `@anthropic-ai/claude-code` and `@fission-ai/openspec` recorded in the repository. It SHALL reference the base image by registry digest. No floating tag, `latest` specifier or version range SHALL select an image input. Agent self-update SHALL NOT change the installed version inside a session.
+The image recipe SHALL install no OpenSpec CLI and no npm package other than the pinned `@anthropic-ai/claude-code` recorded in the repository. It SHALL reference the base image by registry digest, using the same pinned base as the other agent wrappers. No floating tag, `latest` specifier or version range SHALL select an image input.
 
 #### Scenario: Build uses recorded versions
 - **WHEN** the image is built under explicit maintenance authorization
-- **THEN** `claude --version` and `openspec --version` in the resulting image report exactly the recorded versions
-- **AND** the base layer comes from the recorded digest
+- **THEN** the base layer comes from the recorded digest
+- **AND** `openspec` is not on the image's `PATH` and the only global npm package besides the base image's own `npm` and `corepack` is the pinned Claude Code CLI
 
 #### Scenario: Unpinned input is rejected by tests
-- **WHEN** the recipe names a package without an exact version, uses `@latest`, or references the base image without a digest
-- **THEN** the credential-free unit suite fails
+- **WHEN** the recipe references the base image without a digest, installs an npm package other than the pinned Claude Code CLI, or reintroduces an OpenSpec version argument
+- **THEN** the credential-free unit suite fails and names the violation
 
 ### Requirement: Pinned CLI matches the tested policy version
 The pinned Claude Code version SHALL equal the CLI version recorded in the protected network policy's tested metadata. A version change SHALL update both in the same change and record the tested version in the validation record.
@@ -59,24 +59,28 @@ The pinned Claude Code version SHALL equal the CLI version recorded in the prote
 
 ### Requirement: Version updates follow explicit maintenance
 Documentation SHALL describe the update procedure:
-- change the recorded versions or base digest;
+- change the recorded Claude Code version or base digest;
 - rebuild with exact `HULL_AMBER_MAINTENANCE=1`;
 - revalidate the endpoint inventory when the CLI changes;
 - rerun setup or qualification;
 - record the outcome in the validation record.
 
-Runtime sessions SHALL NOT update the pinned inputs.
+Runtime sessions SHALL NOT update the pinned inputs. OpenSpec SHALL come from the operator toolchain library, never from an image version.
 
 #### Scenario: Maintainer updates the CLI
 - **WHEN** a maintainer follows the documented procedure to move to a new CLI version
 - **THEN** the procedure requires maintenance authorization for the build, a dated validation entry and requalification of restricted installations
 
+#### Scenario: OpenSpec comes from the toolchain library
+- **WHEN** an operator registers the OpenSpec toolchain kit and starts a session
+- **THEN** the image stays unchanged and the toolchain's declared state persists in the private toolchain state directory
+
 ### Requirement: Image package sources use verified HTTPS
 The runtime image recipe SHALL fetch Debian packages only from `https://` sources, with TLS peer verification enabled for every fetch. The build SHALL NOT require outbound port 80 and SHALL NOT fall back to plain HTTP. The built image SHALL keep HTTPS Debian sources.
 
 #### Scenario: Host blocks outbound port 80
-- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian, npm and container registries is reachable
-- **THEN** the build completes and the image reports the recorded Claude Code and OpenSpec versions
+- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian and container registries is reachable
+- **THEN** the build completes
 
 #### Scenario: Built image keeps HTTPS sources
 - **WHEN** a user inspects the Debian source configuration inside a container started from the runtime image
