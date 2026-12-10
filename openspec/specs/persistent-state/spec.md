@@ -69,7 +69,7 @@ The wrapper SHALL create selected state directories with user-only permissions a
 - **AND** native Linux paths, macOS `virtiofs` paths, and `drvfs` paths outside the verified sandbox root still require strict POSIX `0700` permissions
 
 #### Scenario: Directory the caller cannot enter
-- **WHEN** the shared Claude directory, `~/.config/openspec`, the isolated home or one of its children exists with mode `000`
+- **WHEN** the shared Claude directory, an installed toolchain's declared state directory, the isolated home or one of its children exists with mode `000`
 - **THEN** startup fails before image operations with `hull-amber: state directory is not accessible: <path>` and a hint to grant the caller access or choose another directory
 - **AND** stderr contains no shell error such as `cd: ... Permission denied`
 
@@ -150,15 +150,27 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 - **THEN** the managed launcher refuses it before starting the wrapper
 
 ### Requirement: Read-only state
-`HULL_AMBER_READONLY_STATE`, a boolean (`1`, `true`, `yes`; empty, `0`, `false`, `no`), SHALL mount the Claude configuration directory and every shared directory read-only below the ephemeral home, taken from shared state (including host-backed `<host_root>/shared/<relative>` when active) or from the isolated home. Those directories SHALL already exist and be accessible to the caller; the launcher SHALL NOT create them, check their owner or privacy, or pass them to restricted preparation as writable. The isolated home itself SHALL NOT be mounted.
+`HULL_AMBER_READONLY_STATE`, a boolean (`1`, `true`, `yes`; empty, `0`, `false`, `no`), SHALL mount the Claude configuration directory, every shared directory and existing declared toolchain state directories read-only below the ephemeral home. They SHALL come from shared state (including host-backed `<host_root>/shared/<relative>` and the toolchain state area when active) or from the isolated home. The launcher SHALL NOT create them, check their owner or privacy, or pass them to restricted preparation as writable. Missing toolchain state directories SHALL be skipped; the isolated home itself SHALL NOT be mounted.
 
 #### Scenario: Read-only shared state
-- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set and `~/.claude` and `~/.config/openspec` exist
-- **THEN** the session sees them read-only and writes there fail
+- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set, `~/.claude` exists and a registered `openspec` toolchain declares `.config/openspec` with state under `~/.config/hull-toolchain-state/openspec/.config/openspec`
+- **THEN** the session sees the Claude configuration and that toolchain state read-only and writes there fail
 
 #### Scenario: Read-only host-backed shared state on Podman Machine
-- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set on a macOS or Windows Podman Machine launch with `<host_root>` active and `<host_root>/<wrapper>/config` and `<host_root>/shared/<relative>` exist
-- **THEN** the launcher mounts both host-backed directories read-only below `/hull-home` without creating missing directories or treating them as writable
+- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set on a macOS or Windows Podman Machine launch with `<host_root>` active and `<host_root>/<wrapper>/config`, `<host_root>/shared/<relative>` and `<host_root>/shared/.config/hull-toolchain-state/openspec/.config/openspec` exist
+- **THEN** the launcher mounts those host-backed directories read-only below `/hull-home` without creating missing directories or treating them as writable
+
+#### Scenario: Read-only isolated toolchain state
+- **WHEN** read-only state is selected with an isolated home and a registered `openspec` toolchain declares `.config/openspec` that exists within that home
+- **THEN** the launcher mounts that directory read-only at `/hull-home/.config/openspec` below the ephemeral session home
+
+#### Scenario: Read-only toolchain state escapes the isolated home
+- **WHEN** read-only state is selected with an isolated home and a declared toolchain state path resolves outside that home
+- **THEN** the launcher rejects the launch
+
+#### Scenario: Missing toolchain state is skipped
+- **WHEN** read-only state is selected and a declared toolchain state directory does not exist
+- **THEN** the launcher skips that directory without creating it and still mounts the existing read-only state
 
 #### Scenario: Missing state
 - **WHEN** read-only state is selected and a configuration directory does not exist
