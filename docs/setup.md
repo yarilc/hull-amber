@@ -110,6 +110,14 @@ setup; that toolchain gets no default environment until
 `--hull-toolchain verify <name>` succeeds. Setup checks nothing when every
 toolchain was verified on the new base.
 
+OpenSpec is not part of the runtime image or of the wrapper's shared state.
+To use it, register the standalone [`openspec-toolchain`](toolchains.md#standalone-toolchain-repositories)
+kit with `--hull-toolchain add`. Its configuration persists as [toolchain state](toolchains.md#toolchain-state)
+at `<area>/openspec/.config/openspec/`: `<area>` is `~/.config/hull-toolchain-state`
+on native Linux and `<host_root>/shared/.config/hull-toolchain-state` on macOS
+and Windows Podman Machine hosts. Move an existing configuration there by hand
+with sessions stopped, as described in the [README's migration note](../README.md#everyday-usage).
+
 The N23 transport update also requires matching protected code, runtime image
 and immutable proxy image: both images embed the multiplex implementation.
 Prepare them under explicit maintenance consent and rerun setup or manual
@@ -564,8 +572,11 @@ one. The host command and guest setup retain access to the terminal throughout.
 
 In shared mode, `hull-amber/config/` under that root is mounted at
 `/hull-home/.claude`. The isolated mode mounts `hull-amber/state/`
-at `/hull-home`. Shared OpenSpec configuration and mirror profiles live
-under `shared/`. The host also stores portable, non-secret setup defaults in
+at `/hull-home`. Mirror profiles live under `shared/`. OpenSpec is not a shared
+directory: the separately registered `openspec-toolchain` kit keeps its state
+under `shared/.config/hull-toolchain-state/openspec/` (below
+`~/.config/hull-toolchain-state/openspec/` on native Linux). The host
+also stores portable, non-secret setup defaults in
 `hull-amber/preferences.json` and normalized toolchain recipes in
 `shared/toolchains/`. macOS shares the data through `virtiofs` at the
 same absolute path. Windows verifies the user-only NTFS ACL and path before
