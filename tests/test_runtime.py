@@ -238,7 +238,12 @@ git --version >/dev/null && ! command -v openspec >/dev/null && claude --version
     def test_explicit_temporary_mounts_and_lifecycle(self):
         script = '''python3 - <<'CHECK'
 import errno, json, os, pathlib, shutil, stat, subprocess
-for path, size in (('/tmp', 512 << 20), ('/run', 32 << 20), ('/var/tmp', 512 << 20)):
+assert os.environ.get('HULL_CACHE_DIR') == '/hull-cache', os.environ.get('HULL_CACHE_DIR')
+assert os.environ.get('HULL_SCRATCH_DIR') == '/hull-scratch', os.environ.get('HULL_SCRATCH_DIR')
+home = json.loads(subprocess.check_output([
+    'findmnt', '--json', '--output', 'TARGET,FSTYPE,OPTIONS', '--target', '/hull-home']))['filesystems'][0]
+assert home['fstype'] != 'tmpfs', home
+for path, size in (('/tmp', 128 << 20), ('/run', 32 << 20), ('/var/tmp', 64 << 20)):
     mount = json.loads(subprocess.check_output([
         'findmnt', '--json', '--bytes', '--output', 'TARGET,FSTYPE,OPTIONS,SIZE',
         '--target', path]))['filesystems'][0]
@@ -270,6 +275,13 @@ CHECK
                 self.assert_success(self.shell(
                     'test ! -e /tmp/ephemeral-sentinel\n'
                     'test ! -e /var/tmp/ephemeral-sentinel\n', **env))
+        # The shared-state home is a fresh noexec guest-scratch directory, not tmpfs.
+        home = ('test "$(findmnt -n -o FSTYPE -T /hull-home)" != tmpfs\n'
+                'findmnt -n -o OPTIONS -T /hull-home | tr , "\\n" | grep -qx noexec\n')
+        self.assert_success(self.shell(home + 'printf temporary > "$HOME/ephemeral-home-sentinel"\n',
+                                       HULL_AMBER_STATE_DIR=''))
+        self.assert_success(self.shell(home + 'test ! -e "$HOME/ephemeral-home-sentinel"\n',
+                                       HULL_AMBER_STATE_DIR=''))
 
     def test_pseudo_terminals_and_device_masks(self):
         # Interactive tools open their own PTY: the session must allocate one,

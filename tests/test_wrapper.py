@@ -77,6 +77,17 @@ class WrapperTests(unittest.TestCase):
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'host-home'),
                     'HULL_AMBER_NETWORK': 'unrestricted', 'HULL_AMBER_MAINTENANCE': '1',
                     'FAKE_LABEL_HASH': build_inputs_hash(ROOT), 'FAKE_LOG': str(self.log)}
+        fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
+                                text=True, capture_output=True).stdout.strip()
+        if fstype in ('virtiofs', 'drvfs', '9p', 'vboxsf', 'fuse.osxfs'):
+            # The core keeps guest cache and scratch off host shares, as the reference's test_wrapper.py does.
+            native_tmp = tempfile.TemporaryDirectory(prefix='hull-amber-native-')
+            self.addCleanup(native_tmp.cleanup)
+            native_base = Path(native_tmp.name)
+            (native_base / 'cache').mkdir(mode=0o700)
+            (native_base / 'state').mkdir(mode=0o700)
+            self.env['XDG_CACHE_HOME'] = str(native_base / 'cache')
+            self.env['XDG_STATE_HOME'] = str(native_base / 'state')
 
     def run_wrapper(self, *args, wrapper=WRAPPER, **env):
         return subprocess.run([str(wrapper), *args], cwd=self.project, env=self.env | env, input='input payload',
