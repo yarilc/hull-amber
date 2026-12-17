@@ -33,7 +33,7 @@
 ## Follow-up after closure
 
 - On WSL or the native Linux host, from `hull-core`:
-  `bash tools/adoption-run.sh /Volumes/SSD1/Workspace/sandboxes/hull-amber hull-ref-12 hull-ref-13`.
+  `bash tools/adoption-run.sh ../hull-amber hull-ref-12 hull-ref-13`.
 - Copy the Darwin dispatch from the reference Bash entry into the wrapper Bash
   entry, then verify setup and launch on Apple Silicon with rootless libkrun
   using the `docs/macos.md` checklist.
