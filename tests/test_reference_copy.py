@@ -11,10 +11,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
-from tests.test_alignment import ALLOWED
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_alignment import ALLOWED
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_TAG = 'hull-ref-19'
