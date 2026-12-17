@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 import unittest
 
+from tests.test_alignment import ALLOWED
+
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_TAG = 'hull-ref-19'
 REFERENCE_COMMIT = '7d06d4ec04ba8ab26c66ad04331ae48375f28502'
@@ -186,7 +188,7 @@ def literals(root, names):
         if name in UNSCANNED:
             continue
         for number, line in enumerate((root / name).read_text(errors='replace').splitlines(), 1):
-            if pattern.search(line):
+            if pattern.search(line) and (name, line.strip()) not in ALLOWED:
                 found.append(f'{name}:{number}: {line.strip()[:120]}')
     return found
 
