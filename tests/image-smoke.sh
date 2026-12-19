@@ -19,7 +19,8 @@ nano --version >/dev/null
 [[ "$EDITOR" == nano && "$VISUAL" == nano ]]
 [[ "$HOME" == /hull-home && "$CLAUDE_CONFIG_DIR" == /hull-home/.claude ]]
 [[ -w "$CLAUDE_CONFIG_DIR" && -w /tmp && ! -w /usr ]]
-findmnt --noheadings --output OPTIONS --target / | grep -Eq '(^|,)ro(,|$)'
+root_options=$(findmnt --noheadings --output OPTIONS --target /)
+grep -Eq '(^|,)ro(,|$)' <<< "$root_options"
 for path in /tmp /run /var/tmp; do
     options=$(findmnt --noheadings --output OPTIONS --target "$path")
     for flag in nosuid nodev noexec; do
