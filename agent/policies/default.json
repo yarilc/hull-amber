@@ -4,7 +4,7 @@
   "source_date": "2026-11-08",
   "sources": ["https://code.claude.com/docs/en/network-config"],
   "tested": {
-    "cli": "2.1.335 (version query; static endpoint inventory 2026-12-06)",
+    "cli": "2.1.352 (static endpoint inventory diff against 2.1.335 on 2026-12-20; same 18 Anthropic and Claude hosts)",
     "node": "22.23.4 (version query only)",
     "authentication": "operator account login, request and forced refresh passed with CLI 2.1.316 on 2026-11-08; real API key unverified"
   },

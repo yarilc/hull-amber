@@ -373,6 +373,8 @@ hosts for both base profiles. See the [validation record](validation.md#claude-c
 The 2026-12-06 endpoint inventory of CLI 2.1.335 confirmed the same 18 Anthropic
 and Claude hostnames and the same required hosts for both base profiles. See the
 [validation record](validation.md#claude-code-21335-and-openspec-230-image-pins-2026-12-06).
+The 2026-12-20 static inventory of CLI 2.1.352 found the same 18 hostnames. See the
+[validation record](validation.md#agent-cli-update-2026-12-20).
 
 ### Credential-injecting interception (not implemented)
 

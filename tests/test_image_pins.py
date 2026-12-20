@@ -144,7 +144,7 @@ class ImagePinTests(unittest.TestCase):
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
             'unversioned package': self.recipe.replace('"@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"',
                                                        '@anthropic-ai/claude-code'),
-            'diverging cli': self.recipe.replace('ARG CLAUDE_CODE_VERSION=2.1.335', 'ARG CLAUDE_CODE_VERSION=2.1.336'),
+            'diverging cli': self.recipe.replace('ARG CLAUDE_CODE_VERSION=2.1.352', 'ARG CLAUDE_CODE_VERSION=2.1.353'),
             'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
             'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
             'node ca export': self.recipe.replace(
@@ -155,7 +155,7 @@ class ImagePinTests(unittest.TestCase):
                 self.assertNotEqual(recipe, self.recipe)
                 self.assertTrue(violations(recipe, self.tested_cli))
         message = violations(cases['diverging cli'], self.tested_cli)
-        self.assertTrue(any('2.1.336' in item and '2.1.335' in item for item in message), message)
+        self.assertTrue(any('2.1.353' in item and '2.1.352' in item for item in message), message)
         self.assertTrue(any('OpenSpec' in item for item in violations(cases['pinned openspec'], self.tested_cli)))
         self.assertTrue(any('OpenSpec' in item for item in
                             violations(cases['openspec version argument'], self.tested_cli)))

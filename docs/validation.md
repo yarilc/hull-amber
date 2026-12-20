@@ -1,5 +1,50 @@
 # Validation record
 
+## Agent CLI update (2026-12-20)
+
+One update check at 2026-12-20T01:29Z covered the six agent CLIs of the family,
+under the admission policy in `hull-core` `docs/propagation.md` ("Updating pinned
+upstream inputs"). This record holds this wrapper's input. OpenCode
+(`hull-slate`) and Antigravity (`hull-cobalt`) were held: each has a younger
+release under 36 hours whose fixes may touch the candidate.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code (`@anthropic-ai/claude-code`) | `2.1.335` | `2.1.336` to `2.1.351` (12-03 to 12-16, npm `time`); `2.1.352` (12-17T15:32Z, npm, the `stable` dist-tag); `2.1.353` (12-18T17:37Z, npm, `latest`) | All but `2.1.352`: not designated by the `stable` dist-tag; `2.1.353` is also under 36 hours. The changelog from `2.1.336` to `2.1.353` was read: no defect introduced after `2.1.335` and fixed in `2.1.353` affects this wrapper. The two `2.1.352` regressions that `2.1.353` fixes concern macOS managed sandboxes and self-hosted runners | admit `2.1.352` | none |
+
+- **Static inventory:** the `linux-arm64` packages of `2.1.335` and `2.1.352`
+  contain the same 18 Anthropic and Claude hostnames. The required hosts
+  `api.anthropic.com` and `platform.claude.com` are unchanged, so the policy
+  revision stays `anthropic-2026-11-08-v2`.
+- **Behavior notes from the changelog:** since `2.1.348`, signing out in a
+  container that mounts `.credentials.json` also signs out the host and erases
+  its saved plugin secrets; the default shared state mounts `~/.claude`. Since
+  `2.1.347`, TLS refuses root and intermediate certificates that are not marked
+  as a certificate authority, which matters for bundles passed with
+  `HULL_AMBER_TRUST_HOST_CA`. `2.1.352` fixes truncated `claude -p` results.
+
+- **Session checks** (Linux `aarch64`, Python 3.11.2, session engine Podman
+  6.2.0): The modules `test_image_pins`, `test_agent_profile`,
+  `test_network_policy`, `test_alignment`, `test_reference_copy`,
+  `test_release_packaging`, `test_wrapper` and `test_setup_wrapper` ran 136
+  tests, all passed, on the branch and on `main`. The runtime test modules
+  compile. `git diff --check`, the legacy-name check and the branch privacy
+  check passed.
+- **Image build:** `podman build --pull=never` from the pinned base built image
+  `8d2c05937041`. In a container with no network, a read-only root, all
+  capabilities dropped and user 1000, the CLI reported `2.1.352 (Claude Code)`.
+- **Packaging:** the release packaging dry-run and `--verify-archives` passed
+  at the record commit.
+- **Unavailable in the session:** the runner modes, which need a protected
+  installation, the guard and more than two containers.
+
+Follow-up after closure:
+
+- On each host, rebuild with `HULL_AMBER_MAINTENANCE=1 --hull-build` and rerun
+  `--hull-setup`, because the runtime image identity changes.
+- A provider session with a real account, separately authorized by the
+  operator.
+
 ## Adoption of `hull-ref-20`: 2026-12-19
 
 **Adopted.** `hull-core` tag `hull-ref-20`, commit `1c2859840711160633d319274258df359e025ba0`, from `hull-ref-19`. `tools/propagate.py` copied 15 shared files: `.github/scripts/package_release.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `launcher/engine/Containerfile`, `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard-build.Containerfile`, `tests/test_alignment.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/test_platform.py`, `tests/test_release_packaging.py`, `tests/test_setup.py` and `.github/scripts/privacy.py`. The privacy gate `.github/scripts/privacy.py` is new in this wrapper. The `tests/test_reference_copy.py` manifest moved to the tag, `README.md` was re-rendered from `hull-core`'s templates, and the tag references in `docs/network-contract.md` moved to `hull-ref-20`. The 39 commit-pinned record links of `docs/network-contract.md` were kept unchanged.

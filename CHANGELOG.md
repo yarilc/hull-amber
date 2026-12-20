@@ -5,6 +5,14 @@ All notable changes to `hull-amber` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Pin Claude Code `2.1.352`, the `stable` release admitted at the 2026-12-20
+  update check (previously `2.1.335`). The provider hosts and the policy
+  revision are unchanged.
+
 ## [1.1.0]
 
 ### Added
