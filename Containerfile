@@ -1,7 +1,7 @@
 # Image inputs are pinned. Update them only through the documented maintenance
 # procedure (docs/validation.md): CLAUDE_CODE_VERSION must equal the CLI version
 # recorded in agent/policies/default.json `tested.cli`.
-FROM docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 ARG CLAUDE_CODE_VERSION=2.1.352
 
