@@ -135,6 +135,11 @@ class ImagePinTests(unittest.TestCase):
         self.assertRegex(self.recipe, r'(?m)^\s+DISABLE_AUTOUPDATER=1$')
 
     def test_mutated_recipes_are_rejected(self):
+        _, args, _ = pins(self.recipe)
+        cli_version = args['CLAUDE_CODE_VERSION']
+        series, _, patch = cli_version.rpartition('.')
+        diverging_version = f'{series}.{int(patch) + 1}'
+        version_arg = f'ARG CLAUDE_CODE_VERSION={cli_version}'
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
         anchor = "    && echo 'unset historylog' >> /etc/nanorc \\\n"
         def install(specifier):
@@ -144,7 +149,8 @@ class ImagePinTests(unittest.TestCase):
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
             'unversioned package': self.recipe.replace('"@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"',
                                                        '@anthropic-ai/claude-code'),
-            'diverging cli': self.recipe.replace('ARG CLAUDE_CODE_VERSION=2.1.352', 'ARG CLAUDE_CODE_VERSION=2.1.353'),
+            'version range': self.recipe.replace(version_arg, f'ARG CLAUDE_CODE_VERSION=^{cli_version}'),
+            'diverging cli': self.recipe.replace(version_arg, f'ARG CLAUDE_CODE_VERSION={diverging_version}'),
             'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
             'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
             'node ca export': self.recipe.replace(
@@ -155,7 +161,7 @@ class ImagePinTests(unittest.TestCase):
                 self.assertNotEqual(recipe, self.recipe)
                 self.assertTrue(violations(recipe, self.tested_cli))
         message = violations(cases['diverging cli'], self.tested_cli)
-        self.assertTrue(any('2.1.353' in item and '2.1.352' in item for item in message), message)
+        self.assertTrue(any(diverging_version in item and cli_version in item for item in message), message)
         self.assertTrue(any('OpenSpec' in item for item in violations(cases['pinned openspec'], self.tested_cli)))
         self.assertTrue(any('OpenSpec' in item for item in
                             violations(cases['openspec version argument'], self.tested_cli)))
