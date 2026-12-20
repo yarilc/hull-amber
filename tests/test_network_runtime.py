@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -437,7 +438,9 @@ test -z "${ANTHROPIC_API_KEY+x}"
                                             env=values | {'HULL_AMBER_YOLO': yolo}, input='',
                                             text=True, capture_output=True, timeout=30)
                     self.assert_success(result)
-                    self.assertIn('2.1.352', result.stdout)
+                    cli_version = re.search(r'^ARG CLAUDE_CODE_VERSION=(\S+)$',
+                                            (ROOT / 'Containerfile').read_text(), re.MULTILINE)[1]
+                    self.assertIn(cli_version, result.stdout)
             self.assertFalse(list(self.runtime.iterdir()))
 
     def test_actual_claude_bash_tool_with_synthetic_messages_api(self):
