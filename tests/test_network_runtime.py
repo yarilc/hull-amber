@@ -135,6 +135,7 @@ class NetworkRuntime(unittest.TestCase):
                     'HULL_AMBER_NETWORK': 'offline',
                     'HULL_AMBER_STATE_DIR': str(self.base / 'state'),
                     'HULL_AMBER_IMAGE': IMAGE,
+                    'HULL_AMBER_ENGINE': '0',
                     'HULL_AMBER_NETWORK_RUNTIME_DIR': str(self.runtime)}
         self._qualified = set()
 
