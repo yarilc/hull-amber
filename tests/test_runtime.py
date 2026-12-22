@@ -80,10 +80,14 @@ class RuntimeTests(unittest.TestCase):
         # The launcher's unrestricted session directory (mktemp -d under TMPDIR)
         # holds bind sources such as the staged CA bundle: like the workspace, it
         # must exist at the same path for the engine service.
+        # Sessions start without their container engine, which SessionEngineTests
+        # covers: a session then needs no engine image and one container fewer
+        # (always-start-session-engine, design D8).
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
                     'HULL_AMBER_NETWORK': 'unrestricted',
                     'HULL_AMBER_MAINTENANCE': '1',
                     'HULL_AMBER_IMAGE': IMAGE,
+                    'HULL_AMBER_ENGINE': '0',
                     'HULL_AMBER_STATE_DIR': str(self.state)}
         if os.environ.get('CONTAINER_HOST'):
             self.env['CONTAINER_HOST'] = os.environ['CONTAINER_HOST']
@@ -733,12 +737,15 @@ echo ENGINE_SESSION_OK
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
         self.assertEqual(self.engines(), [])
 
-    def test_no_engine_without_library_images(self):
-        # session-container-engine: Library without images.
+    def test_engine_without_library_images(self):
+        # session-container-engine: Library without images / Empty image store at launch.
         self.toolchain('remove', 'sample')
-        result = self.shell('test -z "${CONTAINER_HOST+x}${DOCKER_HOST+x}"\necho NO_ENGINE_OK\n')
+        result = self.shell('test "$CONTAINER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test "$DOCKER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test -z "$(podman images --quiet)"\necho ENGINE_WITHOUT_IMAGES_OK\n')
         self.assert_success(result)
-        self.assertNotIn('container engine', result.stderr)
+        self.assertIn('ENGINE_WITHOUT_IMAGES_OK', result.stdout)
+        self.assertEqual(self.engines(), [])
 
     def test_live_image_and_isolated_concurrent_sessions(self):
         # session-container-engine: Image added during a session / Two sessions.

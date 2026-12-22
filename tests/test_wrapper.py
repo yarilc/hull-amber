@@ -74,8 +74,10 @@ class WrapperTests(unittest.TestCase):
         self.project.mkdir(parents=True)
         self.log = self.base / 'calls.jsonl'
         self.state = self.base / 'state'
+        # The shared launcher tests cover the session container engine; these
+        # checks start without it (always-start-session-engine, design D8).
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'host-home'),
-                    'HULL_AMBER_NETWORK': 'unrestricted', 'HULL_AMBER_MAINTENANCE': '1',
+                    'HULL_AMBER_NETWORK': 'unrestricted', 'HULL_AMBER_MAINTENANCE': '1', 'HULL_AMBER_ENGINE': '0',
                     'FAKE_LABEL_HASH': build_inputs_hash(ROOT), 'FAKE_LOG': str(self.log)}
         fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
                                 text=True, capture_output=True).stdout.strip()
