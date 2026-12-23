@@ -170,10 +170,10 @@ Unix `CONTAINER_HOST` use verifies that launch service, which never reaches the
 session. Reject named connections and TCP/SSH contexts. Host Podman delegation was
 removed: an exact `HULL_AMBER_PODMAN=1` stops every launch with migration
 guidance before any engine query. Container-based tests use the session container
-engine instead: a private rootless engine started with the session when the
-toolchain library holds image toolchains (`launcher/engine/`, the
-`session-container-engine` capability). Never mount a host Podman socket into a
-session or into the engine.
+engine instead: a private rootless engine started with every session unless
+`HULL_AMBER_ENGINE=0` (`launcher/engine/`, the `session-container-engine`
+capability). Never mount a host Podman socket into a session or into the
+engine.
 
 Setup is the first step for new users. An unset or empty
 `HULL_AMBER_NETWORK` selects `provider`, Claude's default; without a
