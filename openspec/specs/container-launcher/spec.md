@@ -7,7 +7,7 @@ Provide predictable rootless container startup, transparent CLI invocation, and 
 ## Requirements
 
 ### Requirement: Verified launch engine
-After ordinary launch configuration is admitted, the wrapper SHALL verify that the engine used for image operations and container launch reports Linux and rootless operation. Failed or unrecognized verification SHALL stop before image inspection, build, or container creation. Every read-only engine query SHALL be bounded by a timeout: `info`, `version`, `ps`, image and container existence and inspection, and the session container engine's readiness query. `create`, `start`, `build` and `pull` SHALL NOT be bounded. Setup SHALL verify the engine after approved user-service preparation and before image operations or smoke/login container creation. Help and missing-setup refusal SHALL require no engine query.
+After ordinary launch configuration is admitted, the wrapper SHALL verify that the engine used for image operations and container launch reports Linux and rootless operation. Failed or unrecognized verification SHALL stop before image inspection, build, or container creation. Every read-only engine query (`info`, `version`, `ps`, image and container existence and inspection, the session container engine's readiness query) SHALL be bounded by a timeout; `create`, `start`, `build` and `pull` SHALL NOT be. Setup SHALL verify the engine after approved user-service preparation and before image operations or smoke container creation. Help and missing-installation refusal SHALL require no engine query.
 
 #### Scenario: Local rootless engine without delegation
 - **WHEN** local Podman reports Linux and rootless operation
@@ -23,7 +23,7 @@ After ordinary launch configuration is admitted, the wrapper SHALL verify that t
 - **AND** no image operation or container creation occurs until the selected engine passes verification
 
 #### Scenario: Unconfigured invocation does not need an engine
-- **WHEN** an ordinary invocation without a network mode and without provider settings runs while Podman is missing or unavailable
+- **WHEN** an ordinary offline invocation runs from a checkout without a protected installation and Podman is missing or unavailable
 - **THEN** the wrapper reports the setup-required diagnostic without querying an engine
 
 #### Scenario: Stalled engine query
@@ -55,30 +55,23 @@ The wrapper SHALL support local Podman and an explicit same-host absolute Unix `
 - **THEN** help succeeds without contacting an engine or creating state
 
 ### Requirement: Transparent invocation and terminal handling
-The wrapper SHALL preserve the order, spaces, and empty values of forwarded Claude arguments. It SHALL preserve stdin and allocate a TTY only when stdin and stdout are terminals. Shell mode SHALL start Bash with the selected mounts and identity and pass the wrapper's arguments to Bash in every network mode, without the permission-bypass flag.
-
-The session environment SHALL be as follows:
-- The session SHALL receive `USER`, `EDITOR=nano` and `VISUAL=nano`, plus `TERM`, `COLORTERM`, `LANG` and `LC_ALL` by name when set.
-- Unrestricted sessions SHALL also receive `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their lowercase forms by name when set. Restricted sessions SHALL never receive them.
-- Offline and unrestricted sessions SHALL forward no credential variable, unless `HULL_AMBER_ENV_VARS` lists it in unrestricted mode.
-
-Restricted-mode Claude and shell invocations SHALL enter through the protected Landlock/seccomp bootstrap before untrusted initialization. Arguments, stdin, terminal allocation, signals, and application status SHALL retain the same contract.
+The wrapper SHALL start the session's application with the selected mounts and identity, forward its arguments preserving order, spaces and empty values, and enter the protected bootstrap in restricted modes before untrusted initialization. `--hull-shell` SHALL start Bash with the remaining arguments in every mode. The session SHALL receive `USER`, `EDITOR=nano`, `VISUAL=nano`, and locale, terminal, permitted proxy and credential variables by name as the scenarios describe.
 
 #### Scenario: Pipeline invocation
-- **WHEN** Claude is invoked with redirected stdin and arguments containing spaces or empty values
-- **THEN** stdin and arguments reach Claude unchanged without mandatory TTY allocation
+- **WHEN** the wrapper is invoked with redirected stdin and session arguments containing spaces or empty values
+- **THEN** stdin and arguments reach the session application unchanged without mandatory TTY allocation
 
 #### Scenario: Interactive session
 - **WHEN** stdin and stdout are terminals
 - **THEN** the wrapper allocates a TTY and forwards an existing `TERM` by name
 
 #### Scenario: Shell invocation
-- **WHEN** `--hull-shell -c 'echo ok'` is used with enabled YOLO, in any network mode
-- **THEN** Bash receives `-c 'echo ok'` and not the permission-bypass flag
+- **WHEN** the same arguments and input are passed with and without `--hull-shell`
+- **THEN** the session application receives the same arguments and input and the exit status is the same
 
 #### Scenario: Bootstrap rejects preparation
 - **WHEN** restricted-mode bootstrap validation or confinement fails
-- **THEN** it exits nonzero without executing the application or an agent-controlled initialization hook
+- **THEN** it exits nonzero without executing the application or a session-controlled initialization hook
 - **AND** the wrapper preserves that failure, reports the enforcement stage on stderr, and removes owned setup resources
 
 #### Scenario: Target WSL enforcement
@@ -88,13 +81,18 @@ Restricted-mode Claude and shell invocations SHALL enter through the protected L
 
 #### Scenario: Guarded pipeline and terminal
 - **WHEN** a supported restricted session receives piped input or an interactive terminal
-- **THEN** the bootstrap and relay preserve empty/spaced arguments and input/terminal behavior
-- **AND** bootstrap diagnostics do not contaminate application stdout
+- **THEN** the bootstrap preserves empty/spaced arguments and input/terminal behavior
+- **AND** bootstrap diagnostics do not contaminate session stdout
 
 #### Scenario: Locale and proxy forwarding
 - **WHEN** the host sets `LANG`, `HTTPS_PROXY` and `EDITOR=vim`
 - **THEN** an unrestricted session receives `LANG` and `HTTPS_PROXY` by name and `EDITOR=nano`
 - **AND** an offline session receives `LANG` but not `HTTPS_PROXY`
+
+#### Scenario: Environment forwarded by name
+- **WHEN** the host sets `TERM`, `COLORTERM`, `LANG`, `LC_ALL`, and in unrestricted mode the proxy variables, or `HULL_AMBER_ENV_VARS` lists a credential variable in unrestricted mode
+- **THEN** the session receives those nonempty values by name, restricted modes never forward host proxy or CA variables, and offline and unrestricted sessions forward no credential variable unless `HULL_AMBER_ENV_VARS` lists it in unrestricted mode
+- **AND** the session receives `USER`, `EDITOR=nano` and `VISUAL=nano`
 
 ### Requirement: Side effect free wrapper help
 `--hull-help` SHALL display wrapper options and environment controls successfully without requiring Podman, creating state, or performing engine or image operations.
@@ -104,18 +102,7 @@ Restricted-mode Claude and shell invocations SHALL enter through the protected L
 - **THEN** help succeeds without creating directories or contacting an engine
 
 ### Requirement: Predictable image operations
-The wrapper SHALL build an absent image, and refresh it on `--hull-build`, only with explicit `HULL_AMBER_MAINTENANCE=1`. It SHALL use the Containerfile beside the resolved wrapper script. Without that exact authorization, a required build SHALL fail with maintenance guidance before image acquisition or build. Runtime network mode SHALL NOT grant maintenance authority or imply filtering of host image pulls or build RUN steps. An image-inspection error other than absence SHALL fail without starting a build or container. Build failures SHALL stop the launch and preserve the failure status.
-
-A build SHALL proceed as follows:
-- It SHALL first pull any missing exact `FROM` base.
-- It SHALL then run `podman build --pull=never --format docker` without a timeout and with stdin from `/dev/null`.
-- It SHALL pass a trusted host CA bundle only as the `build-ca` build secret.
-
-Every image SHALL carry a `build-inputs-hash` label over its build inputs. A launch SHALL refuse an image whose label does not match the current inputs, with rebuild guidance.
-
-`--hull-build` with no Claude argument SHALL validate every launch setting, build, and exit without a session. `--hull-git-worktree` and `--hull-shell` do not count as Claude arguments.
-
-An image name with whitespace or control characters SHALL be refused before any engine operation.
+The wrapper SHALL build an absent image and refresh it on `--hull-build` only with explicit `HULL_AMBER_MAINTENANCE=1`, using the Containerfile beside the resolved wrapper script. Without that exact authorization, a required build SHALL fail with maintenance guidance before image acquisition or build. Runtime network mode SHALL NOT grant maintenance authority or imply filtering of host image pulls or build RUN steps. An image-inspection error other than absence SHALL fail without starting a build or container. Build failures SHALL stop launch and preserve the failure status. A build SHALL first pull any missing exact `FROM` base, then run `podman build --pull=never --format docker` without a timeout and with stdin from `/dev/null`, passing a trusted host CA bundle only as the `build-ca` build secret. Every image SHALL carry a `build-inputs-hash` label over its build inputs; a launch SHALL refuse an image whose label does not match the current inputs, with rebuild guidance. `--hull-build` with no application argument SHALL validate every launch setting, build, and exit without a session; `--hull-git-worktree` and `--hull-shell` do not count as application arguments. An image name with whitespace or control characters SHALL be refused before any engine operation.
 
 #### Scenario: Image absent from an external workspace
 - **WHEN** the wrapper is invoked through a symlink outside its repository with explicit unrestricted mode, the image is absent, and maintenance is explicitly authorized
@@ -132,14 +119,14 @@ An image name with whitespace or control characters SHALL be refused before any 
 #### Scenario: Build requires separate authorization
 - **WHEN** an image is absent or `--hull-build` is requested without exact maintenance authorization
 - **THEN** the wrapper exits before any pull or build with guidance for an operator maintenance invocation
-- **AND** neither provider nor unrestricted runtime mode implicitly authorizes that build
+- **AND** unrestricted runtime mode does not implicitly authorize that build
 
 #### Scenario: Restricted setup gates build
-- **WHEN** a restricted session, including the default provider mode, lacks a protected installation or its provider settings, selects an invalid policy, or carries a leftover exact `HULL_AMBER_PODMAN=1`
+- **WHEN** an offline invocation, including the default mode, lacks a protected installation or carries a leftover exact `HULL_AMBER_PODMAN=1`
 - **THEN** startup fails before image build even with maintenance authorization
 
 #### Scenario: Build-only operation
-- **WHEN** `--hull-build` is given with maintenance authorization and no Claude argument, also together with `--hull-git-worktree`
+- **WHEN** `--hull-build` is given with maintenance authorization and no application argument, also together with `--hull-git-worktree`
 - **THEN** the wrapper validates its settings, builds the image and exits with the build status without creating a container
 - **AND** an invalid setting, such as a leftover delegation opt-in, stops it before the build
 
@@ -148,11 +135,7 @@ An image name with whitespace or control characters SHALL be refused before any 
 - **THEN** a launch without `--hull-build` stops before creation and names the rebuild command
 
 ### Requirement: Owned container lifecycle
-Concurrent sessions SHALL reserve distinct workspace-index names without removing another session's container. The wrapper SHALL clean up only its own container, propagate its process exit code, and forward INT, TERM, and HUP.
-
-Naming collisions SHALL be retried within a bounded limit. Unrelated creation failures SHALL retain their diagnostics and status. A failed create whose name holds this session's own container SHALL never count as a collision: that container SHALL be removed, or reported as unresolved. Interruption during creation SHALL retain recoverable evidence of session ownership.
-
-Each create attempt SHALL set `CONTAINER_NAME` to the reserved name and run with stdin from `/dev/null`. Unrestricted sessions SHALL run with `--init`.
+Concurrent sessions SHALL reserve distinct workspace-index names without removing another session's container. The wrapper SHALL clean up only its own container, propagate its process exit code, and forward INT, TERM, and HUP. Naming collisions SHALL be retried within a bounded limit; unrelated creation failures SHALL retain their diagnostics and status. A failed create whose name holds this session's own container SHALL never count as a collision: that container SHALL be removed, or reported as unresolved. Interruption during creation SHALL retain recoverable evidence of session ownership. Each create attempt SHALL set `CONTAINER_NAME` to the reserved name and run with stdin from `/dev/null`; unrestricted sessions SHALL run with `--init`.
 
 #### Scenario: Name collision
 - **WHEN** another session reserves the candidate name between enumeration and creation
@@ -190,7 +173,7 @@ Each create attempt SHALL set `CONTAINER_NAME` to the reserved name and run with
 Automatic and explicit image builds SHALL exclude repository metadata, local credentials and state, caches, and unrelated project files from the build context. The build recipe and explicitly required build inputs SHALL remain available. This filtering SHALL apply when the wrapper is invoked through a symlink or outside its repository.
 
 #### Scenario: Sensitive and unrelated files are excluded
-- **GIVEN** a synthetic build context contains Git metadata, Claude configuration, isolated state, environment files, caches, and an unrelated nested file
+- **GIVEN** a synthetic build context contains Git metadata, configuration state, isolated state, environment files, caches, and an unrelated nested file
 - **WHEN** the repository's build-context filtering is applied
 - **THEN** those files are unavailable to build instructions consuming the context
 - **AND** the Containerfile remains available
@@ -252,7 +235,7 @@ Launch-engine verification SHALL accept exactly one valid response record, with 
 - **THEN** startup fails with the invalid-response diagnostic
 
 ### Requirement: Restricted launches require current local qualification
-Before `offline`, `mirror` or `provider` application execution, the wrapper SHALL validate a protected successful report matching the effective launch inputs and current Linux boot. A protected managed launch SHALL run the fixed qualification gate if matching evidence is absent. Outside managed bootstrap, absent evidence SHALL require setup or explicit qualification as applicable. Per-launch enforcement checks remain mandatory.
+Before offline, mirror or provider application execution, the wrapper SHALL validate a protected successful report matching the effective launch inputs and current Linux boot. A protected managed launch SHALL run the fixed qualification gate if matching evidence is absent. Outside managed bootstrap, absent evidence SHALL require setup or explicit qualification as applicable. Per-launch enforcement checks remain mandatory.
 
 #### Scenario: Changed environment or artifacts
 - **WHEN** a managed restricted launch has a different eligible boot, engine, code, image, mode, policy or hardening identity
@@ -291,13 +274,8 @@ Before `offline`, `mirror` or `provider` application execution, the wrapper SHAL
 - **AND** no supplied application command or writable fixture can execute through the report-check exception
 
 #### Scenario: Default mode reaches the qualification check
-- **WHEN** a launch leaves `HULL_AMBER_NETWORK` unset
-- **THEN** the qualification check and every Python helper use `provider`, the mode the launcher resolved from the profile
-
-#### Scenario: Explicit mirror mode requires qualification
-- **WHEN** `HULL_AMBER_NETWORK=mirror` is selected for a qualified installation
-- **THEN** the session reports `network mode=mirror` and reaches approved dependency profiles through the confined mirror
-- **AND** the launch uses the restricted guard and no provider policy or authentication method
+- **WHEN** a launch leaves `<P>_NETWORK` unset
+- **THEN** the qualification check and every Python helper use the mode the launcher resolved from the profile
 
 ### Requirement: Consistent restricted prerequisite decisions
 Wrapper startup and interactive setup SHALL use the same protected platform eligibility rules and diagnostic categories. Malformed or unavailable engine/platform evidence SHALL fail closed. The shared rules SHALL preserve launch endpoint verification and SHALL NOT reject SELinux/AppArmor merely for being enabled.
@@ -307,39 +285,8 @@ Wrapper startup and interactive setup SHALL use the same protected platform elig
 - **THEN** they agree on capability eligibility and identify the same failed prerequisite
 - **AND** setup additionally requires candidate qualification before activation while ordinary startup requires current qualification
 
-### Requirement: Actionable missing-setup admission
-An unset or empty effective `HULL_AMBER_NETWORK` SHALL select `provider`, Claude's default. Without a built guard or any of the four provider settings (`NETWORK_PROFILE`, `NETWORK_POLICY`, `NETWORK_RUNTIME_DIR`, `EGRESS_IMAGE`), it SHALL exit 1 with setup guidance before engine queries or state creation. Explicit `mirror` mode SHALL require a protected installation, runtime directory, and egress image without provider policy. Invalid modes SHALL fail naming `offline, mirror, provider, or unrestricted`.
-
-#### Scenario: First ordinary invocation
-- **WHEN** the wrapper is invoked without an effective network mode and without provider settings, interactively or with redirected input
-- **THEN** it returns status 1 with the setup-required stderr message and no application stdout
-- **AND** it creates no state or runtime resources and performs no engine or image operation
-
-#### Scenario: Build and shell options cannot supply configuration
-- **WHEN** an unconfigured ordinary invocation uses shell, build or worktree options, including combinations with `HULL_AMBER_MAINTENANCE=1`
-- **THEN** it receives the same setup-required refusal before state creation or engine operations
-- **AND** maintenance consent does not select a runtime mode
-
-#### Scenario: Other environment settings do not imply setup
-- **WHEN** an ordinary invocation without a nonempty network mode supplies state, image, endpoint or authority settings, or only some of the four provider settings
-- **THEN** it receives setup guidance before runtime validation of those settings
-- **AND** configuration or report files present in the current directory do not admit the launch
-
-#### Scenario: Default provider launch with saved settings
-- **WHEN** the network mode is unset and the four provider settings are present
-- **THEN** the wrapper runs a provider session with every provider, protected-installation and qualification check
-
-#### Scenario: Dedicated entry points remain reachable
-- **WHEN** help, interactive setup, `--hull-mirror`, or standalone qualification is requested without a network mode
-- **THEN** that entry point keeps its own argument, terminal, prerequisite and enforcement checks without ordinary missing-setup admission
-- **AND** help still takes precedence and qualification still cannot execute a supplied application command
-
-#### Scenario: Invalid network mode rejected
-- **WHEN** `HULL_AMBER_NETWORK` is set to an unrecognized nonempty value
-- **THEN** the wrapper exits with status 1 before any engine query or state creation and names `offline, mirror, provider, or unrestricted`
-
 ### Requirement: Optional session lifetime limit
-`HULL_AMBER_RUN_TIMEOUT` SHALL set the native engine lifetime of the agent container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget and of proxy lifetime.
+`HULL_AMBER_RUN_TIMEOUT` SHALL set the native engine lifetime of the agent container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget.
 
 #### Scenario: Lifetime disabled by default
 - **WHEN** `HULL_AMBER_RUN_TIMEOUT` is unset
@@ -349,11 +296,11 @@ An unset or empty effective `HULL_AMBER_NETWORK` SHALL select `provider`, Claude
 - **WHEN** `HULL_AMBER_RUN_TIMEOUT=60` is set and the application is still running after 60 seconds
 - **THEN** the engine stops the agent container
 - **AND** the wrapper prints a stderr notice that the session lifetime limit was reached
-- **AND** the wrapper exits with the engine client's status (255 on the measured Podman 4.9.3 server), then cleans up owned resources, including a provider proxy, within the shutdown budget
+- **AND** the wrapper exits with the engine client's status (255 on the measured Podman 4.9.3 server), then cleans up owned resources within the shutdown budget
 
 #### Scenario: Session ends before the limit
 - **WHEN** the application exits before the limit
-- **THEN** the wrapper propagates the application exit status unchanged and prints no lifetime notice
+- **THEN** the wrapper propagates its exit status unchanged and prints no lifetime notice
 
 #### Scenario: Invalid lifetime value
 - **WHEN** `HULL_AMBER_RUN_TIMEOUT` is negative, fractional or non-numeric
@@ -371,7 +318,7 @@ Different effective settings SHALL require new qualification evidence before app
 
 #### Scenario: Budget changed after qualification
 - **WHEN** a restricted installation was qualified with default budgets and the operator launches with `HULL_AMBER_PIDS_LIMIT=1024`
-- **THEN** the managed bootstrap qualifies the effective 1024-process budget before the application starts
+- **THEN** the managed bootstrap qualifies the effective 1024-process budget before the session starts
 
 #### Scenario: Qualification with matching settings
 - **WHEN** the operator qualifies and launches with the same budgets and lifetime
@@ -451,31 +398,13 @@ The attached engine client SHALL NOT proxy signals to the container. The wrapper
 - **THEN** the session receives `GH_TOKEN` by name and the value is absent from engine arguments
 
 #### Scenario: Names reserved by mode
-- **WHEN** the list names a variable the launcher or agent part sets, a proxy, CA or provider-only setting in a restricted mode, or `ANTHROPIC_API_KEY` in a provider session using the `anthropic-account` profile
+- **WHEN** the list names a variable the launcher or agent part sets, a proxy, CA or restricted setting in a restricted mode, or in provider mode another method's credential variable
 - **THEN** that name is skipped with a notice
 
 #### Scenario: Reserved or invalid name
 - **WHEN** the list names `HOME`, or names `HTTPS_PROXY` in offline mode
 - **THEN** that name is skipped with a notice and the session starts
 - **AND** a name such as `1BAD` stops the launch before any engine query
-
-### Requirement: First-user setup guidance
-README, wrapper help and setup guidance SHALL identify `--hull-setup` as the first step for new users. They SHALL explain:
-- the managed launch;
-- that `provider` is the default mode;
-- the explicit operator alternative;
-- that offline sessions cannot reach the Claude API.
-
-Network documentation SHALL describe the default-mode admission consistently.
-
-#### Scenario: User follows first-run guidance
-- **WHEN** a new user reads help or the README
-- **THEN** instructions show how to invoke setup and then use its managed launcher
-- **AND** explain that an offline session cannot reach the Claude API and no unrestricted fallback is automatic
-
-#### Scenario: Operator invokes the wrapper directly
-- **WHEN** an operator reads the guidance for direct invocation
-- **THEN** it gives explicit mode examples, including separately authorized maintenance, without implying that mode selection proves restricted readiness
 
 ### Requirement: Leftover delegation opt-in is refused
 An exact `HULL_AMBER_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
@@ -514,3 +443,76 @@ When create fails without publishing a container ID and the engine then reports 
 #### Scenario: Name removed between the lookups
 - **WHEN** create fails, the existence lookup finds the name, its ownership lookup fails, and a second existence lookup reports the name absent
 - **THEN** the wrapper creates the same name once more
+
+### Requirement: First-user setup and migration guidance
+`README.md`, wrapper help, and linked platform guides (`docs/linux.md`, `docs/macos.md`, `docs/windows.md`) SHALL identify `--hull-setup` (or `--hull-install` on Windows) as the first step, explain adding `~/.local/bin` to `PATH` and using the managed command, state the profile's default mode: offline without authentication methods and provider with them, and document explicit `unrestricted` direct checkout invocations.
+
+#### Scenario: User follows first-run guidance
+- **WHEN** a new user reads wrapper help or `README.md`
+- **THEN** concise Quick Start instructions show how to prepare `PATH`, run setup, and start sessions with the managed command
+- **AND** explain that an offline session has no external network and no unrestricted fallback is automatic
+
+#### Scenario: Operator migrates an existing direct invocation
+- **WHEN** an operator reads the direct-invocation guidance in `docs/linux.md` (linked from `README.md`)
+- **THEN** it gives explicit `unrestricted` examples, including separately authorized maintenance, and states that a direct offline invocation needs a protected installation
+- **AND** it does not imply that mode selection proves restricted readiness
+
+### Requirement: Image name override
+`<P>_IMAGE` SHALL select the image used for inspection, build and session creation. When it is unset or empty, the wrapper SHALL use the profile's agent image at `:latest`. A value containing whitespace or control characters SHALL stop with status 1 before engine queries.
+
+#### Scenario: Default image
+- **WHEN** `<P>_IMAGE` is unset
+- **THEN** the wrapper inspects, builds when missing under maintenance authorization, and runs the profile's agent image at `:latest`
+
+#### Scenario: Custom image name
+- **WHEN** `<P>_IMAGE` names a valid custom image and maintenance is authorized
+- **THEN** the wrapper inspects, builds and runs exactly that name
+
+### Requirement: Missing offline installation directs to setup
+When an ordinary launch in offline mode or in the profile's default mode runs from a location without a protected installation, the wrapper SHALL exit with status 1 and an English stderr message naming `--hull-setup` and the explicit `unrestricted` alternative. This refusal SHALL precede engine queries, state creation and image/resource operations, and SHALL NOT prompt or run setup.
+
+#### Scenario: First invocation from a checkout
+- **WHEN** the wrapper is invoked from its repository checkout without a network mode, interactively or with redirected input
+- **THEN** it returns status 1 with the setup-required stderr message and no stdout
+- **AND** it creates no state or runtime resources and performs no engine or image operation
+
+#### Scenario: Build and shell options cannot bypass setup
+- **WHEN** such an invocation uses shell, build or worktree options, including combinations with `HULL_AMBER_MAINTENANCE=1`
+- **THEN** it receives the same setup-required refusal before state creation or engine operations
+- **AND** maintenance consent does not select a runtime mode
+
+#### Scenario: Dedicated entry points remain reachable
+- **WHEN** help, interactive setup or the standalone qualification operation is requested without a network mode
+- **THEN** that entry point retains its own argument, terminal, prerequisite and enforcement checks
+- **AND** help still takes precedence and qualification still cannot execute a supplied command
+
+### Requirement: Old option names have no special meaning
+
+The launcher SHALL treat only `--hull-` options as its own. An argument that starts with `--container-` SHALL reach the session command unchanged, like any other argument, and SHALL NOT start setup, help, build or another launcher action.
+
+#### Scenario: Old setup option
+
+- **WHEN** an operator runs `hull-amber --container-setup`
+- **THEN** no setup runs, and the session receives `--container-setup` as its argument
+
+### Requirement: Safe temporary staging directories
+Temporary staging directories created by the launcher or setup (`session_dir`, `build_ca_stage`) SHALL NOT contain option-delimiter characters (`:`, `,`, CR, LF) and SHALL NOT overlap the workspace mount or agent-writable state directories. An unsafe `TMPDIR` SHALL fail before staging files or creating containers.
+
+#### Scenario: TMPDIR overlaps workspace
+- **WHEN** `TMPDIR` resolves inside the workspace mount or an agent-writable state directory
+- **THEN** the launcher refuses the launch before writing `agent.args`, `engine.args`, or CA staging files
+
+#### Scenario: TMPDIR contains volume or secret delimiters
+- **WHEN** `TMPDIR` contains `:` or `,`
+- **THEN** the launcher or setup refuses the operation before invoking `podman create`, `podman run`, or `podman build --secret`
+
+### Requirement: Shutdown prerequisite and user guidance
+The wrapper SHALL check for GNU coreutils `timeout` before session creation and fail with an actionable prerequisite diagnostic when it is unavailable. Wrapper help and documentation SHALL describe the bounded shutdown deadlines, signal statuses, owned-only cleanup and manual recovery when the engine is unavailable. Help SHALL remain available without Podman, timeout or state creation.
+
+#### Scenario: Timeout unavailable
+- **WHEN** a session would start but coreutils `timeout` is unavailable
+- **THEN** the wrapper fails before container creation with an actionable prerequisite diagnostic
+
+#### Scenario: Help without lifecycle tools
+- **WHEN** wrapper help is requested without Podman or timeout
+- **THEN** help succeeds without state or engine side effects and describes shutdown behavior

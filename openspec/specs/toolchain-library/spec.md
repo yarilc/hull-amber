@@ -117,7 +117,7 @@ The library SHALL generate `toolchains.md` and `index.json`, with a manifest and
 
 #### Scenario: env.sh sets the toolchain environment
 - **WHEN** a session runs `. /toolchains/<name>/env.sh`
-- **THEN** that shell has the environment of each required toolchain, then the toolchain's own `PATH` entries first and its environment variables set
+- **THEN** that session has the environment of each required toolchain, then the toolchain's own `PATH` entries first and its environment variables set
 
 #### Scenario: Notes reach the agent
 - **WHEN** a recipe has notes, such as setting `GOTMPDIR` under the workspace for `go test`
@@ -135,7 +135,7 @@ The library SHALL generate `toolchains.md` and `index.json`, with a manifest and
 Every session SHALL mount the library at `/toolchains` read-only with `nosuid` and `nodev`, unless `HULL_AMBER_TOOLCHAINS=0` is set. The launcher SHALL create the library privately when it is missing. A toolchain added or removed on the host SHALL become visible to running sessions without a restart. The mount SHALL add no network, IPC or socket access.
 
 #### Scenario: Toolchain added during a session
-- **WHEN** the operator adds a toolchain while a provider-mode session is running
+- **WHEN** the operator adds a toolchain while an offline session is running
 - **THEN** the session can run its check command through `env.sh` without a restart, under the same network restrictions
 
 #### Scenario: Library is read-only for the agent
@@ -177,16 +177,16 @@ Documentation SHALL state that on SELinux hosts setup gives the toolchain librar
 
 ### Requirement: Session variables are protected from toolchains
 
-A toolchain SHALL NOT set a variable that the session or a wrapper owns. Profile variables are the running wrapper's prefix, configuration, approval-bypass and credential variables, and the agent variables its profile declares; every other protected variable is neutral and the same in every wrapper. `add` SHALL reject both. `launch-env` SHALL fail on a neutral variable in the index, and SHALL leave a profile variable out of the session with one warning naming the toolchain and the variable.
+A toolchain SHALL NOT set a variable owned by the session or a wrapper. Profile variables are the running wrapper's prefix, config, bypass, credential, and declared agent variables; neutral protected variables apply in every wrapper, including TLS/OpenSSL, Git execution/config, Python, and shell-hook controls (`NODE_TLS_REJECT_UNAUTHORIZED`, `OPENSSL_CONF`, `GIT_*`, `PYTHONUSERBASE`, `PYTHONINSPECT`, `PROMPT_COMMAND`, `CDPATH`). `add` SHALL reject both.
 
 #### Scenario: Other session variables stay protected
 
-- **WHEN** a recipe sets `HOME`, `PATH`, an `LD_` variable, a proxy or CA variable, the profile's configuration variable, or a variable with the wrapper's or the `HULL_` prefix
+- **WHEN** a recipe sets `HOME`, `PATH`, an `LD_` variable, a proxy or CA variable, `NODE_TLS_REJECT_UNAUTHORIZED`, `OPENSSL_CONF`, `GIT_SSH_COMMAND`, `PROMPT_COMMAND`, the profile's configuration variable, or a variable with the wrapper's or the `HULL_` prefix
 - **THEN** `add` fails naming the variable as protected
 
 #### Scenario: Agent variable in a recipe
 
-- **WHEN** a recipe sets a variable that the profile declares as an agent variable, or one that starts with a declared agent prefix, for example `CLAUDE_CODE_USE_BEDROCK` or `ANTHROPIC_BASE_URL` in Claude
+- **WHEN** a recipe sets a variable that the profile declares as an agent variable, or one that starts with a declared agent prefix, for example `FIXTURE_AGENT_MODEL` with the shared fixture profile
 - **THEN** `add` fails naming the variable as protected, and the library is unchanged
 
 #### Scenario: XDG variable in a recipe
@@ -214,13 +214,18 @@ A toolchain SHALL NOT set a variable that the session or a wrapper owns. Profile
 - **WHEN** a wrapper places its state with XDG variables, and default toolchains are installed
 - **THEN** new sessions keep the wrapper's XDG values
 
+#### Scenario: Product setting in a recipe
+
+- **WHEN** a recipe sets a variable with the shared `HULL_` prefix, including another product's setting such as a sibling wrapper's network variable
+- **THEN** `add` fails naming the variable as protected, and the library is unchanged
+
 ### Requirement: Agent variables are declared in the profile
 
-The agent profile SHALL be able to declare the variables and variable prefixes that the agent reads, as an optional list. The profile loader SHALL reject an entry that is not a valid variable name or prefix, a duplicate, or an entry that names a neutral protected variable. A profile without the list SHALL keep the previous protection.
+The agent profile SHALL be able to declare the variables and variable prefixes that the agent reads, as an optional list. The profile loader SHALL reject an entry that is not a valid variable name or prefix, a duplicate, or an entry that names a neutral protected variable. A profile without the list SHALL keep only the neutral and derived protection.
 
 #### Scenario: Valid declaration
 
-- **WHEN** a profile declares `CLAUDE_CODE_` and `DISABLE_TELEMETRY`
+- **WHEN** a profile declares `FIXTURE_AGENT_` and `DISABLE_TELEMETRY`
 - **THEN** the profile loads, and both are profile variables for the toolchain library
 
 #### Scenario: Invalid declaration
@@ -248,14 +253,14 @@ The agent profile SHALL be able to declare the variables and variable prefixes t
 - **THEN** the download verifies the server certificate against that bundle and succeeds
 
 ### Requirement: Operator recipes outside writable mounts
-`add` SHALL refuse a recipe file inside a writable mount that a session started from the current directory would have: the workspace, widened to its parent by the saved worktree scope, and the state directories. The refusal SHALL name the recipe and happen before any fetch. Local archive files pinned by SHA-256 in the recipe SHALL NOT be subject to this check.
+`add` SHALL refuse recipes inside writable mounts of `cwd` (workspace, worktree parent, state dirs) using case-aware `same_or_inside`, reading inputs with `O_NOFOLLOW | O_NONBLOCK`, `RECIPE_MAX_BYTES`, `st_nlink == 1`, duplicate-key rejection, and owner/non-group-other-writable (`0o022`, accepting `0o644`) checks. Management commands SHALL also reject a library inside `cwd`. SHA-256-pinned local archives stay exempt from the workspace check.
 
 #### Scenario: Recipe written in the workspace
-- **WHEN** the operator runs `--hull-toolchain add tools/java.json` from a project directory that contains that file
-- **THEN** `add` fails naming the recipe as inside the workspace, fetches nothing, and the library is unchanged
+- **WHEN** the operator runs `--hull-toolchain add tools/java.json` from a project directory that contains that file (including via differing case on WSL drvfs or a hardlink outside the workspace)
+- **THEN** `add` fails naming the recipe as unsafe or inside the workspace, fetches nothing, and the library is unchanged
 
 #### Scenario: Recipe kept by the operator
-- **WHEN** the recipe is in `~/recipes` and the operator runs `add ~/recipes/java.json` from a project directory
+- **WHEN** the recipe is a `0o644` regular file in `~/recipes` owned by the operator with `st_nlink == 1` and the operator runs `add ~/recipes/java.json` from a project directory
 - **THEN** `add` proceeds
 
 #### Scenario: Saved worktree scope
@@ -265,6 +270,10 @@ The agent profile SHALL be able to declare the variables and variable prefixes t
 #### Scenario: Local archive in the workspace
 - **WHEN** a recipe kept outside the workspace names a local archive inside it
 - **THEN** `add` accepts the archive if its SHA-256 matches the recipe
+
+#### Scenario: Library path inside current workspace refused on management commands
+- **WHEN** `<P>_TOOLCHAINS_DIR` points inside the current working directory during `add`, `remove`, `restore`, `verify`, or `list`
+- **THEN** the command refuses the library path before creating or modifying files
 
 ### Requirement: Windows drive paths from the Windows entry
 When the toolchain command runs from the Windows entry, `add` SHALL translate a recipe path or a local archive path written as a Windows drive path to its drive mount in the machine distribution. It SHALL refuse UNC paths, paths inside a WSL distribution and drives the distribution does not mount, before any fetch.

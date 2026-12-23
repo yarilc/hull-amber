@@ -2,45 +2,9 @@
 
 ## Purpose
 
-Constrain network egress and external IPC independently of Claude and its tools, with operator-owned policies and evidence of real rootless enforcement.
+Constrain network egress and external IPC independently of the session's application and its tools, with operator-owned policies and evidence of real rootless enforcement.
 
 ## Requirements
-
-### Requirement: Operator-selected runtime modes
-The wrapper SHALL accept `HULL_AMBER_NETWORK=offline|mirror|provider|unrestricted` from explicit operator configuration or validated managed preferences. An unset or empty effective mode SHALL select `provider`, stopping with setup guidance if provider settings are missing. `mirror` SHALL require explicit selection or a validated saved choice. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the runtime boundary; agent-writable files SHALL NOT broaden it.
-
-#### Scenario: Default and invalid selection
-- **WHEN** an ordinary invocation leaves the effective mode unset or empty
-- **THEN** it runs in provider mode with every provider check, or receives setup guidance when the provider settings are missing
-- **AND** an unknown nonempty mode fails with the invalid-mode diagnostic without image operations or agent startup
-
-#### Scenario: Policy cannot escalate itself
-- **WHEN** workspace settings, application state, or commands request a broader policy or remove proxy variables
-- **THEN** the running session retains its operator-selected outer boundary
-
-#### Scenario: Explicit offline operation
-- **WHEN** an operator explicitly chooses offline mode or a validated managed launcher supplies saved offline mode
-- **THEN** the wrapper applies all existing restricted platform, protected-installation, guard and qualification requirements
-- **AND** the resulting session cannot reach external services, including the Claude API
-
-#### Scenario: Explicit provider or unrestricted operation
-- **WHEN** an operator explicitly chooses provider or unrestricted mode, or the validated managed launcher supplies that saved choice
-- **THEN** the mode retains its existing policy, authority, prerequisite and separate maintenance requirements
-- **AND** failed restricted preparation never falls back to unrestricted networking
-
-#### Scenario: Explicit mirror operation
-- **WHEN** an operator explicitly chooses mirror mode, or the validated managed launcher supplies that saved choice
-- **THEN** the mode applies restricted guard, protected-installation, mirror service and qualification requirements without provider policy or authentication
-- **AND** failed restricted preparation never falls back to unrestricted networking
-
-#### Scenario: Qualification is not an ordinary session
-- **WHEN** the standalone fixed qualification operation is invoked with no effective network mode
-- **THEN** it qualifies the mode the launcher resolved from the profile with its protected fixtures
-- **AND** neither that operation nor its internal probe admits an arbitrary application command or bypasses enforcement
-
-#### Scenario: Toolchains or workspace request mirror profiles in offline mode
-- **WHEN** the effective mode is offline and a workspace or toolchain names mirror profiles
-- **THEN** the session starts without the mirror, relay egress descriptor or external access
 
 ### Requirement: Restricted sessions have no direct external path
 Offline sessions SHALL have only their own loopback services. Mirror-enabled sessions SHALL reach approved read-only upstreams through the trusted mirror and approved CONNECT destinations through the trusted proxy frontend. Restricted sessions SHALL have no direct Internet route or secondary unrestricted attachment and SHALL deny host, LAN, metadata, other sessions, and proxy administration access. Unsupported enforcement SHALL stop startup before the agent runs.
@@ -69,7 +33,7 @@ Offline sessions SHALL have only their own loopback services. Mirror-enabled ses
 - **AND** a CONNECT to any other destination is denied, and direct external connections still fail
 
 ### Requirement: Mandatory inherited IPC enforcement
-Restricted sessions SHALL admit qualifying native Linux and WSL2 x86_64 installations and Linux aarch64 guests on Apple Silicon Podman Machine, with usable Landlock ABI >= 3, using filesystem confinement plus an additional restrictive in-process seccomp filter before agent code. Restrictions SHALL survive descendants. The standard OCI seccomp profile and any active SELinux/AppArmor policy SHALL remain active. Compatibility with SELinux/AppArmor SHALL NOT be guaranteed; their enabled status alone SHALL NOT reject preparation. No ABI-9 feature or kernel upgrade SHALL be required.
+Restricted sessions SHALL admit qualifying native Linux and WSL2 x86_64 installations and Linux aarch64 guests on Apple Silicon Podman Machine, with usable Landlock ABI >= 3, using filesystem confinement plus an additional restrictive in-process seccomp filter before session code. Restrictions SHALL survive descendants. The standard OCI seccomp profile and any active SELinux/AppArmor policy SHALL remain active. Compatibility with SELinux/AppArmor SHALL NOT be guaranteed; their enabled status alone SHALL NOT reject preparation. No ABI-9 feature or kernel upgrade SHALL be required.
 
 #### Scenario: Target WSL kernel
 - **WHEN** the measured WSL x86_64 target provides usable ABI 3 and permits both required enforcement layers
@@ -78,12 +42,12 @@ Restricted sessions SHALL admit qualifying native Linux and WSL2 x86_64 installa
 
 #### Scenario: Unsupported or blocked kernel features
 - **WHEN** ABI is below 3, required Landlock rules or the additional filter cannot install, or the syscall architecture is unsupported
-- **THEN** startup fails before Claude, Bash, relay or application initialization
+- **THEN** startup fails before the application, a session command, the relay or application initialization
 - **AND** no privilege addition, replacement/weakened OCI profile, automatic kernel change or unrestricted retry occurs
 
 #### Scenario: Native approvals cannot remove confinement
-- **WHEN** a session forks, execs, creates threads or uses native permission bypass
-- **THEN** all agent-controlled descendants retain both enforcement layers and cannot acquire unfiltered external peers
+- **WHEN** a session forks, execs, creates threads or starts a nested Bubblewrap sandbox
+- **THEN** all session-controlled descendants retain both enforcement layers and cannot acquire unfiltered external peers
 - **AND** another session sharing file state does not gain access to its IPC
 
 #### Scenario: Native Linux with active security modules
@@ -93,7 +57,7 @@ Restricted sessions SHALL admit qualifying native Linux and WSL2 x86_64 installa
 
 #### Scenario: Native Apple Silicon guest
 - **WHEN** a Linux aarch64 guest on Apple Silicon provides usable Landlock ABI 3 or later and permits both enforcement layers
-- **THEN** the guard applies both enforcement layers before starting agent code
+- **THEN** the guard applies both enforcement layers before starting session code
 - **AND** descendants retain confinement and the existing OCI and Linux security policies remain active
 
 ### Requirement: External Unix endpoints are denied
@@ -137,7 +101,7 @@ Restricted sessions SHALL deny new Unix listeners or unconnected Unix sockets ev
 - **AND** the named daemon fails with documented compatibility guidance rather than a policy bypass
 
 ### Requirement: Trusted bootstrap and descriptor hygiene
-Restricted startup SHALL use a protected native bootstrap that establishes confinement before untrusted loaders, interpreters, environment hooks or settings execute. It SHALL close unrelated inherited descriptors and leave no unconfined agent-side supervisor. Only ordinary validated standard I/O and the confined relay's verified preconnected egress data channel SHALL survive preparation. No other external connected socket, namespace handle or asynchronous I/O capability SHALL reach agent code.
+Restricted startup SHALL use a protected native bootstrap that establishes confinement before untrusted loaders, interpreters, or hooks execute, closing unrelated descriptors and leaving no unconfined supervisor. Only validated standard I/O and the confined relay's verified preconnected egress channel SHALL survive preparation. The relay process SHALL run non-dumpable (`PR_SET_DUMPABLE=0`) and not as a direct child of the untrusted application so `/proc/<pid>/mem` cannot hijack its descriptor.
 
 #### Scenario: Early execution or descriptor injection
 - **WHEN** image/workspace/state settings attempt pre-policy execution, an unexpected descriptor is inherited, or bootstrap identity/rule installation is invalid
@@ -147,6 +111,7 @@ Restricted startup SHALL use a protected native bootstrap that establishes confi
 #### Scenario: Relay channel for mirror or provider mode
 - **WHEN** a restricted startup in mirror or provider mode establishes an egress relay
 - **THEN** only ordinary validated standard I/O and the confined relay's verified preconnected egress data channel survive preparation
+- **AND** the confined application cannot open `/proc/<relay_pid>/mem` to inspect or modify the relay process
 
 ### Requirement: Full platform support requires transport evidence
 Successful installation of both enforcement layers SHALL be necessary but insufficient for restricted startup. A protected installation gate SHALL verify IP, Unix IPC and enabled alternate host-facing transports under the actual kernel, bootstrap, engine/backend and security policy. An uncontained or unassessable path SHALL keep startup unavailable. Local qualification SHALL NOT imply an exhaustively measured platform. Socket creation or absence of a listening peer SHALL NOT prove containment.
@@ -167,7 +132,7 @@ Successful installation of both enforcement layers SHALL be necessary but insuff
 - **AND** required denials have enforcing syscall evidence or controlled positive controls as applicable to the path
 
 ### Requirement: Bounded multiplexed proxy data transport
-Provider mode SHALL carry concurrent independently authorized CONNECT and mirror streams over its sole preconnected channel using a protected versioned protocol; mirror mode SHALL carry only mirror streams and refuse CONNECT. Stream, frame, queue and flow-control resources SHALL be bounded, and invalid state or channel death SHALL fail closed. Idle channels SHALL NOT expire from inactivity while partial frames and operations keep finite deadlines; stream-local failures SHALL preserve unrelated streams.
+Provider mode SHALL carry concurrent independently authorized CONNECT and mirror streams over its sole preconnected channel using a protected versioned protocol. Mirror mode SHALL carry mirror streams over the same protocol and refuse CONNECT streams. Stream, frame, queue and flow-control resources SHALL be bounded. Invalid protocol/state or channel failure SHALL fail closed without policy changes or descriptor transfer. Sequential requests SHALL NOT be limited to a finite preopened socket pool. Absence of incoming frames SHALL NOT expire an established channel; incomplete frames and individual operations SHALL retain finite deadlines. Stream-local failures and recoverable control congestion SHALL preserve unrelated streams on a healthy channel.
 
 #### Scenario: Repeated and concurrent tunnels
 - **WHEN** clients open concurrent tunnels or more sequential tunnels than the active concurrency limit
@@ -278,10 +243,10 @@ For provider CONNECT, a trusted proxy outside agent control SHALL allow only nor
 - **THEN** the trusted mirror enforces the verified HTTPS upstream requirements of the dependency mirror capability
 
 ### Requirement: Trusted DNS and connection-time address validation
-Only trusted infrastructure SHALL resolve approved upstream names. Each connection SHALL use an address validated against denied IPv4/IPv6 special, private, loopback, link-local, and metadata ranges without a second unchecked resolution. An approved mirror LAN exception SHALL apply only to its exact upstream scope. Restricted agents SHALL have no external DNS, UDP/QUIC, or alternate direct transport path.
+Only trusted infrastructure SHALL resolve approved upstream names. Each connection SHALL use an address validated against denied IPv4/IPv6 special, private, loopback, link-local, site-local (`fec0::/10`), and metadata ranges without a second unchecked resolution. An approved mirror LAN exception SHALL apply only to its exact upstream scope. Restricted agents SHALL have no external DNS, UDP/QUIC, or alternate direct transport path.
 
 #### Scenario: Rebinding and mixed address records
-- **WHEN** an approved name resolves or changes to a forbidden IPv4/IPv6 address, including mapped IPv4 or a mixed public/private answer
+- **WHEN** an approved name resolves or changes to a forbidden IPv4/IPv6 address, including mapped IPv4, deprecated site-local `fec0::/10`, or a mixed public/private answer
 - **THEN** the proxy refuses that connection without connecting to the forbidden address
 
 #### Scenario: Arbitrary DNS and alternate transports
@@ -304,7 +269,7 @@ Any local-provider or optional-service exception SHALL be operator-approved and 
 - **THEN** access is denied with an actionable policy diagnostic and the policy remains unchanged
 
 ### Requirement: Client compatibility does not establish enforcement
-Mirror and provider modes SHALL set consistent uppercase/lowercase HTTP/HTTPS proxy values and narrowly scoped loopback bypasses, clearing conflicting inherited and image defaults including alternate proxy variables. Unsetting or ignoring them SHALL NOT create a direct route. TLS trust SHALL preserve the existing single-file opt-in host CA contract.
+In mirror and provider modes, the shared session helper SHALL set consistent uppercase/lowercase HTTP/HTTPS proxy values and narrowly scoped loopback bypasses, clearing conflicting inherited and image defaults including alternate proxy variables. Unsetting or ignoring them SHALL NOT create a direct route. TLS trust SHALL preserve the existing single-file opt-in host CA contract in every mode.
 
 #### Scenario: Client bypass and incompatible transport
 - **WHEN** a command clears proxy variables, uses a wildcard bypass, or requires an unsupported transport
@@ -320,37 +285,9 @@ Mirror and provider modes SHALL set consistent uppercase/lowercase HTTP/HTTPS pr
 - **THEN** no proxy variable is set and inherited or image proxy variables are cleared
 
 #### Scenario: Host CA off and on
-- **WHEN** provider mode runs with host CA trust unset and then enabled with `1`
+- **WHEN** an offline session runs with host CA trust unset and then enabled with `1`
 - **THEN** the first run has no host CA mount or wrapper CA variables
 - **AND** the second has only the read-only bundle at `/hull-home/ca/bundle.pem` and the four existing CA variables pointing there
-
-### Requirement: Separate Claude authentication profiles
-Provider mode SHALL require a named protected profile. `anthropic-api` SHALL allow only `api.anthropic.com:443` as its base destination. `anthropic-account` SHALL separately authorize only the measured account hosts needed inside the container. SSO, optional features, third-party clouds, and gateways SHALL require distinct explicit additions or profiles with dated inventories. A provider session SHALL forward `ANTHROPIC_API_KEY` by name only when the selected policy profile is `anthropic-api` and the variable is set.
-
-#### Scenario: API and account inventories
-- **WHEN** API authentication is selected
-- **THEN** account login and unrelated development/feature hosts are denied
-- **AND** the account profile allows exactly `api.anthropic.com` and `platform.claude.com` on 443, with SSO destinations only for its selected login method
-
-#### Scenario: Removed account hosts are denied
-- **WHEN** an account-profile session opens a CONNECT tunnel to `claude.ai` or `claude.com`
-- **THEN** the proxy denies it with a policy reason and records only the sanitized host, port and reason
-- **AND** no policy is extended automatically
-
-#### Scenario: Operator needs a removed host
-- **WHEN** an operator needs `claude.ai` or `claude.com` in a session
-- **THEN** that requires a separately named profile in an operator policy
-- **AND** the exact base `anthropic-account` profile cannot be extended in place
-
-#### Scenario: Account credentials without an API key
-- **WHEN** provider mode selects the account profile with usable existing account credentials and no ANTHROPIC_API_KEY
-- **THEN** the wrapper does not require an API key to start that account session
-- **AND** the same outer destination and IPC restrictions apply
-
-#### Scenario: API key follows the selected profile
-- **WHEN** `ANTHROPIC_API_KEY` is set on the host
-- **THEN** a provider session with `anthropic-api` receives it by name
-- **AND** a provider session with `anthropic-account` does not receive it, not even through `HULL_AMBER_ENV_VARS`
 
 ### Requirement: Optional traffic remains opt-in
 Provider profiles SHALL disable unnecessary telemetry, updates, connectors, artifact/documentation lookups, and runtime plugin downloads using settings supported by the tested CLI. A missing supported disable control SHALL NOT broaden the allowlist. Shell and native permission-bypass modes SHALL retain the same outer restrictions.
@@ -467,35 +404,16 @@ Protected denial logs SHALL distinguish TLS identity rejection, malformed or uns
 - **AND** diagnostic processing does not allocate from unchecked lengths or inject log records
 
 ### Requirement: Accurate provider identity documentation
-Provider help, setup guidance, security documentation and the network contract SHALL distinguish CONNECT authorization, SNI binding of the initial and retried TLS 1.3 ClientHellos, and encrypted application routing. They SHALL state that matching SNI does not prove exclusive Anthropic communication or prevent encrypted Host changes, shared-service routing, provider-side forwarding or sending data to allowed services. They SHALL name uninspected TLS 1.2 renegotiation as an accepted limitation.
+The network contract and the provider documentation of every profile with authentication methods SHALL distinguish CONNECT authorization, SNI binding of the initial and retried TLS 1.3 ClientHellos, and encrypted application routing. They SHALL state that matching SNI does not prove exclusive communication with the provider or prevent encrypted Host changes, shared-service routing, provider-side forwarding or sending data to allowed services. They SHALL name uninspected TLS 1.2 renegotiation as an accepted limitation.
 
 #### Scenario: Operator reviews provider guarantees
-- **WHEN** an operator chooses or reads about provider mode
+- **WHEN** an operator reads the network contract or an agent wrapper's provider documentation
 - **THEN** the effective initial and retried ClientHello guarantee and remaining application-level limits are visible
 - **AND** ECH/GREASE and unsupported-client failures require explicit compatibility guidance without automatic policy relaxation
 
 #### Scenario: Renegotiation limitation
 - **WHEN** an operator reads the network contract or provider security documentation
 - **THEN** TLS 1.2 renegotiation is identified as uninspected, with the reason and the absence of TLS decryption stated
-
-### Requirement: Destination-binding acceptance evidence
-Closing N15–N17 SHALL require tracked documentation and controlled positive/negative destination-binding evidence through the production guard, relay and proxy on the supported WSL ABI-3 target. Parser tests and historical transport passes SHALL remain separate from production acceptance. Real authenticated checks SHALL require separate authorization, and unavailable checks SHALL be labeled unavailable.
-
-#### Scenario: Controlled shared-address regression
-- **WHEN** acceptance exercises two controlled TLS hostnames at one address with certificates valid for the respective names
-- **THEN** matching CONNECT/SNI succeeds with certificate verification and the authorized-CONNECT/different-SNI case fails before client bytes reach the upstream
-- **AND** a controlled unfiltered positive control demonstrates that the alternate hostname is otherwise reachable at that address
-
-#### Scenario: Regression and compatibility matrix
-- **WHEN** the change is assessed for completion
-- **THEN** evidence covers malformed/missing/duplicate/conflicting SNI, non-TLS, ECH, fragmentation, inspection limits/deadlines, concurrency, direct multiplex use, channel/proxy failure, and old-proxy rejection
-- **AND** controlled TLS/streaming tests cover both API and account inventories, bad-certificate rejection, CA off/on, and existing long-lived/WebSocket transport
-- **AND** current real authentication results are distinguished from historical evidence and synthetic compatibility without accessing real credentials automatically
-
-#### Scenario: Historical observation provenance
-- **WHEN** documentation records the 2026-11-07 approved Anthropic CONNECT followed by Cloudflare SNI and HTTP 403
-- **THEN** it identifies the observation as reported historical evidence and records available versions and reproduction details without inventing missing metadata
-- **AND** it distinguishes that observation from new controlled regression results and makes no claim of arbitrary application-content access
 
 ### Requirement: Capability-based restricted platform prerequisites
 Restricted preparation SHALL require Linux x86_64 or a native Linux aarch64 Podman Machine guest on Apple Silicon, rootless Podman server >= 4.9 with Netavark over a verified same-host Unix service, host Python 3, usable Landlock ABI >= 3 and standard OCI seccomp. Exact kernel/server pins and upper version bounds SHALL NOT determine admission. Effective enforcement, protected assets and the local qualification gate SHALL remain mandatory.
@@ -588,20 +506,11 @@ Each Internet-facing session proxy SHALL have a limit of 128 processes and 256 M
 - **AND** other sessions retain their independent proxy resources and budgets
 
 ### Requirement: Single protected agent profile
-All agent-specific values used by the shared network sandbox, launcher and setup components SHALL come from one data-only agent profile and its provider policy file. The agent launcher part SHALL mirror them for the launcher and SHALL be checked against them. Examples:
-- wrapper and variable names, including `HULL_AMBER_AGENTS_DIR`;
-- images and labels;
-- installation and state names;
-- native configuration and credential variables;
-- the in-container application path (`native.exec`) and executable temporary storage (`native.exec_tmp`);
-- the optional guest cache directories (`native.cache_dirs`, entries `{path, exec=false}`) and guest scratch directories (`native.scratch_dirs`, a list of paths);
-- authentication assistance and policy profiles.
-
-The profile SHALL NOT select who builds the runtime image. The profile SHALL be schema-validated, trusted-path checked and outside agent-writable mounts.
+All agent-specific values used by shared sandbox components SHALL come from one schema-validated, protected profile and its policy file, mirrored in `agent/launcher.sh`. This covers wrapper/variable names (including `<P>_AGENTS_DIR`), images, labels, state names, `native.exec`, `native.exec_tmp`, optional `native.cache_dirs` (`{path, exec=false}`), optional `native.scratch_dirs` (`[path]`), auth, and policy profiles, outside session-writable mounts and without `install.runtime_build`.
 
 #### Scenario: Invalid or unprotected profile
 - **WHEN** the profile is missing, malformed, has duplicate or unknown keys, fails field validation, or is reachable through a writable workspace or state mount or an escaped symlink
-- **THEN** setup, qualification and restricted startup fail before the agent runs, identify the profile, and do not fall back to built-in defaults
+- **THEN** setup, qualification and restricted startup fail before the session runs, identify the profile, and do not fall back to built-in defaults
 
 #### Scenario: Profile not taken from the workspace
 - **WHEN** the current workspace contains a file with the profile's name or layout
@@ -620,11 +529,11 @@ The profile SHALL NOT select who builds the runtime image. The profile SHALL be 
 - **THEN** profile validation fails naming the invalid field and entry
 
 ### Requirement: Profile-bound restricted identity
-The agent profile, its provider policy file, the shared launcher core and the agent launcher part SHALL be part of the protected code identity recorded in local qualification reports. Restricted preflight SHALL require each of them to be a protected file. Any change to one of them SHALL invalidate matching qualification evidence.
+The agent profile, its provider policy file, the shared launcher core and the agent launcher part SHALL be part of the protected code identity recorded in local qualification reports, and restricted preflight SHALL require each of them to be a protected file. Any change to one of them SHALL invalidate matching qualification evidence.
 
 #### Scenario: Profile changed after qualification
 - **WHEN** the installed profile or provider policy differs from the one recorded in the current qualification report
-- **THEN** a protected managed launch obtains new evidence through the fixed gate for the effective profile and policy before starting
+- **THEN** a protected managed launch must obtain new evidence through the fixed gate for the effective profile and policy before starting
 - **AND** a direct launch outside managed bootstrap is refused with setup or requalification guidance until a current report exists
 
 #### Scenario: Writable launcher core
@@ -632,11 +541,16 @@ The agent profile, its provider policy file, the shared launcher core and the ag
 - **THEN** restricted preflight fails naming the file
 
 ### Requirement: Agent-neutral shared sandbox components
-The shared network sandbox and setup components, including the compiled guard, SHALL contain no agent-specific identifiers. In-container paths, the guard binary name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL stay per-agent, as declared by the profile.
+The shared network sandbox, setup and launcher components, the shared tests and the compiled guard SHALL contain no agent-specific identifiers. That covers the identifiers the checkout's own profile declares and those of every sibling wrapper checkout found next to it. In-container paths, the guard binary name and the multiplex protocol marker SHALL be agent-neutral. Host-visible images, labels, variables and installation paths SHALL stay per-agent, as declared by the profile.
 
 #### Scenario: Shared components contain an agent identifier
-- **WHEN** a shared network or setup file contains an agent-specific identifier declared by the profile, outside the documented allow-list
+- **WHEN** a shared file contains an agent-specific identifier declared by the profile, outside the documented allow-list
 - **THEN** the alignment test fails
+
+#### Scenario: Shared components contain a sibling wrapper's identifier
+- **WHEN** the checkout has sibling wrapper checkouts next to it, and a shared file contains an identifier one of their profiles declares
+- **THEN** the alignment test fails naming the file and line
+- **AND** without sibling checkouts the test is skipped with a reason, and the own-profile check still runs
 
 #### Scenario: Two wrappers on the same host
 - **WHEN** two wrappers using different profiles run restricted sessions or qualification concurrently
@@ -727,6 +641,10 @@ For profiles with authentication methods the launcher help and README SHALL expl
 - **WHEN** the default policy lists multiple hosts for a profile
 - **THEN** help lists each of those hosts under that profile
 
+#### Scenario: Profile without authentication methods
+- **WHEN** the documentation describes supported modes for a profile without authentication methods
+- **THEN** it identifies provider access as a feature of wrappers with authentication methods and states that the profile has no provider access
+
 ### Requirement: Credential-injecting interception remains unimplemented
 The network contract SHALL describe credential-injecting TLS interception as a separately evaluated option only. In that option the proxy holds the credentials and the agent never sees them. The contract SHALL state that it conflicts with the no-decryption guarantee, and that it requires an explicit operator decision and its own change before implementation. The proxy SHALL NOT decrypt, terminate or re-sign provider TLS.
 
@@ -734,18 +652,6 @@ The network contract SHALL describe credential-injecting TLS interception as a s
 - **WHEN** an operator reads the network contract
 - **THEN** the option, its trade-offs (TLS termination, a local CA, credential custody and a larger trusted proxy) and its unimplemented status are stated
 - **AND** provider tunnels still forward TLS end-to-end without decryption
-
-### Requirement: Authenticated account-profile reduction evidence
-An account-profile host reduction SHALL count as accepted only after operator-run checks pass through the restricted wrapper. These are a fresh isolated login, an ordinary request and a refresh after expiry, with the narrowed profile and no other change. The sanitized denial records SHALL be reviewed. Automated tests SHALL NOT use real credentials.
-
-#### Scenario: Narrowed profile passes
-- **WHEN** login, an ordinary request and a refresh succeed under the narrowed profile with no denial of an Anthropic host
-- **THEN** the validation record stores the CLI version, policy revision, results and the absence of denials, without credentials, URLs or bodies
-
-#### Scenario: Narrowed profile fails
-- **WHEN** any check fails or a denial names a removed host
-- **THEN** the measured denials are recorded
-- **AND** the account profile is restored to its previous host set under a new revision instead of being broadened automatically at runtime
 
 ### Requirement: Provider upstream connection tolerates unsupported address families
 When an approved name resolves to several validated addresses, the provider proxy SHALL skip any address whose family the kernel does not support and try the next one. It SHALL never connect to an unvalidated address or resolve the name a second time. When no address yields a connection, it SHALL reject the tunnel.
@@ -788,13 +694,6 @@ Every container that local enforcement qualification starts from the runtime ima
 #### Scenario: Probe behavior unchanged
 - **WHEN** the control probe, peer and security probe run in `/`
 - **THEN** they reach their fixtures by absolute paths and produce the same evidence as before
-
-### Requirement: Guard runtime test uses the wrapper's native home
-The shared guard runtime test SHALL run the real Claude image with the wrapper's own native home mounted writable, as the launcher does, so that an agent command that writes to its home at startup runs under the production guard.
-
-#### Scenario: Agent command writes to its home
-- **WHEN** `bash tests/run-runtime.sh --guard` runs the production guard with the Claude image and its command creates directories under its native home
-- **THEN** the guarded production-container test passes without a read-only file system error
 
 ### Requirement: Proxy process budget falls back to the process rlimit
 When the verified engine does not delegate the `pids` controller and the engine host counts the process rlimit per container, each session proxy's first process SHALL set its soft and hard process rlimit to 128 before the proxy program runs, and the engine SHALL apply no process rlimit for the budget. The created proxy and its effective limit SHALL be verified before agent execution. Otherwise the proxy process budget SHALL stay unenforced with a notice. The proxy memory budget SHALL have no fallback.
@@ -848,7 +747,7 @@ Shared help, setup guidance and the network contract SHALL disclose that approve
 
 #### Scenario: Operator reads the mirror network contract
 - **WHEN** the operator inspects help or the network contract for a mode using the mirror
-- **THEN** the text explains the residual channel through approved requests and preserves the separate description of provider end-to-end TLS
+- **THEN** the text explains the residual channel through approved requests and preserves the separate description of provider end-to-end TLS when provider mode is available
 
 ### Requirement: Architecture-bound guard identity
 Restricted startup SHALL verify the native static guard binary and its filter identity against the verified Linux engine architecture. Qualification and proxy readiness SHALL use the matching guard identity.
@@ -917,21 +816,6 @@ Session start SHALL detect an egress proxy container that exits before readiness
 - **WHEN** the proxy's output holds control characters, terminal escapes or very long lines
 - **THEN** the report removes the control characters, keeps at most a fixed number of lines and characters, and cannot inject log records
 
-### Requirement: Shared components match the hull-core reference copy
-The shared `network/` and `setup/` components and the shared tests SHALL stay byte-identical to the `hull-core` reference at the tag recorded in `tests/test_reference_copy.py`, with that tag's commit and the SHA-256 of every copied file. A shared defect SHALL be fixed in `hull-core` and adopted under a new tag, never edited here.
-
-#### Scenario: Copied file changed locally
-- **WHEN** a shared file differs from its SHA-256 recorded for the reference tag, or a shared directory gains an unlisted file
-- **THEN** the reference-copy test fails naming the file
-
-#### Scenario: Sibling reference checkout
-- **WHEN** a `hull-core` checkout with the recorded tag sits next to this repository
-- **THEN** the reference-copy test checks that the tag resolves to the recorded commit and that the shared files equal that tag
-
-#### Scenario: Adoption of a new tag
-- **WHEN** an operator runs `tools/propagate.py` from `hull-core` against this repository
-- **THEN** the tool accepts it as an adopter of the recorded tag and updates the shared files, the manifest and the current-state references on a new branch
-
 ### Requirement: Qualification preflight resolves host-backed state and guest storage
 Restricted preflight and local qualification SHALL resolve default shared configuration and shared directories through host-sandbox-aware helpers (`WRAPPER_HOST_SANDBOX_DIR`), validate every active guest cache and scratch bind source and any optional `--mirror-cache` directory against protected release, policy, egress runtime, and agent-writable mounts, bind mirror cache mode into the protected proxy manifest, and forbid `--mirror-cache` during qualification probes.
 
@@ -952,3 +836,82 @@ Restricted preflight and local qualification SHALL resolve default shared config
 #### Scenario: Qualification probes reject persistent mirror cache binding
 - **WHEN** `network/session.py` is invoked with `--probe` together with `--mirror-cache` (or `--mirror-cache-readonly`), or when a proxy container's `EGRESS_MIRROR_CACHE` / `EGRESS_MIRROR_CACHE_RO` environment disagrees with `/config/manifest.json`
 - **THEN** startup fails closed before agent execution without starting the session
+
+### Requirement: Late Unix positive-control socket is listening before publication
+The qualification gate SHALL publish the late Unix positive-control socket (`late.sock`) at its final path only after the socket has bound and entered the listening state. Any observer polling for `late.sock` SHALL never observe a bound socket that still rejects connections with `ECONNREFUSED`. If binding, listening, or publishing fails, the gate SHALL leave no temporary sibling socket behind.
+
+#### Scenario: Positive-control connection immediately after `late.sock` appears
+- **WHEN** the qualification probe signals readiness and `late.sock` appears in the qualification project directory
+- **THEN** an immediate unconfined `AF_UNIX` stream connection to `late.sock` succeeds without `ConnectionRefusedError`
+
+#### Scenario: Failed late socket setup cleans up staging path
+- **WHEN** creating or listening on the late Unix positive-control socket fails before publication
+- **THEN** no temporary staging socket remains in the qualification project directory and `late.sock` is not published
+
+### Requirement: Locked concurrent qualification checks and prompt retry teardown
+`qualify.py` SHALL acquire `bootstrap_lock` before running the qualification gate or publishing a report for both `bootstrap` and `check` invocations. `platform_check.py` SHALL expose a `lsm_mode()` helper observing kernel SELinux/AppArmor enforcement state when readable. `proxy.py`'s `retry_gate()` SHALL cancel the upstream relay task on rejection or timeout even when not actively reading so teardown does not stall.
+
+#### Scenario: Concurrent check on an LSM host serializes via bootstrap_lock
+- **WHEN** two `qualify.py check` invocations run concurrently on a host where reports are non-reusable
+- **THEN** both serialize on `bootstrap_lock` before running the gate or publishing the report
+
+#### Scenario: Retried ClientHello timeout cancels upstream relay promptly
+- **WHEN** `retry_gate()` times out or rejects a retried ClientHello while the upstream relay is blocked on flow control
+- **THEN** `retry_gate()` cancels the relay task in `finally` instead of waiting for its read timeout
+
+### Requirement: Profile-declared forwarded environment variables and symmetric limits
+`agent/profile.json` SHALL support up to 64 `native.protected_env` entries, 16 `auth` methods, 128 hosts per method (matching `policy.py`), and an optional `native.forwarded_env` list (up to 64 exact names or `PREFIX_` prefixes) declaring host variables that macOS and Windows entries may forward. Neutral protected variables and transport prefixes SHALL be rejected in `native.forwarded_env`.
+
+#### Scenario: Profile declares forwarded_env and more than 32 protected variables
+- **WHEN** `agent/profile.json` declares 40 entries in `native.protected_env`, 40 hosts in an `auth` method, and `OPENCODE_` in `native.forwarded_env`
+- **THEN** `agent_profile.load()` accepts the profile and exposes `forwarded_env` and `forwarded_env_prefixes`
+
+#### Scenario: Neutral or transport variable rejected in forwarded_env
+- **WHEN** `agent/profile.json` includes `PATH`, `LD_`, `PODMAN_`, or `CONTAINERS_` in `native.forwarded_env`
+- **THEN** `agent_profile.load()` fails naming `native.forwarded_env`
+
+### Requirement: Profiles without authentication methods
+The profile loader SHALL accept a profile with no authentication method and without an approval-bypass variable. Its policy file SHALL then declare no policy profiles. For such a profile, the shared session helper, setup and qualification SHALL refuse provider mode before any image, proxy or container operation, naming the absence of authentication methods.
+
+#### Scenario: Profile without authentication methods loads
+- **WHEN** a profile declares `"auth": {}` and no `approval_bypass_env`, with a policy whose `profiles` is empty
+- **THEN** the profile and policy load and offline, mirror and unrestricted sessions can start
+
+#### Scenario: Provider requested without methods
+- **WHEN** provider mode reaches the session helper, setup or qualification with such a profile
+- **THEN** the operation fails before image, proxy or container operations and the diagnostic states that the profile declares no authentication method
+
+#### Scenario: Empty policy with declared methods
+- **WHEN** a profile declares authentication methods and its policy file declares no profiles
+- **THEN** policy validation fails as before
+
+### Requirement: Runtime modes with an offline default
+The wrapper SHALL accept `HULL_AMBER_NETWORK=offline|mirror|provider|unrestricted`, with `provider` accepted only for a profile that declares authentication methods. An unset or empty mode SHALL select `provider` with authentication methods and `offline` otherwise. `mirror` SHALL require explicit selection or a validated saved choice. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the boundary; session-writable configuration SHALL NOT broaden it.
+
+#### Scenario: Default and invalid selection
+- **WHEN** an ordinary invocation leaves the effective mode unset or empty
+- **THEN** a profile without authentication methods starts an offline session subject to every offline prerequisite
+- **AND** a profile with authentication methods selects provider mode subject to its provider prerequisites, while provider for a profile without authentication methods or an unknown nonempty mode fails with an invalid-mode diagnostic without image operations or session startup
+
+#### Scenario: Policy cannot escalate itself
+- **WHEN** workspace settings, application state, or commands request a broader policy or remove proxy variables
+- **THEN** the running session retains its operator-selected outer boundary
+
+#### Scenario: Offline operation
+- **WHEN** offline mode applies as the profile default, by explicit operator choice or from a validated managed launcher
+- **THEN** the wrapper applies all existing restricted platform, protected-installation, guard and qualification requirements
+- **AND** the resulting session cannot reach external services
+
+#### Scenario: Explicit unrestricted operation
+- **WHEN** an operator explicitly chooses unrestricted mode, or the validated managed launcher supplies that saved choice
+- **THEN** the mode retains its existing authority, prerequisite and separate maintenance requirements
+- **AND** failed restricted preparation never falls back to unrestricted networking
+
+#### Scenario: Qualification is not an ordinary session
+- **WHEN** the standalone fixed qualification operation is invoked with no effective network mode
+- **THEN** its existing offline qualification default and protected-fixture checks remain available
+- **AND** neither that operation nor its internal probe admits an arbitrary application command or bypasses enforcement
+
+#### Scenario: Toolchains or workspace request mirror profiles in offline mode
+- **WHEN** the effective mode is offline and a workspace or toolchain names mirror profiles
+- **THEN** the session starts without the mirror, relay egress descriptor or external access

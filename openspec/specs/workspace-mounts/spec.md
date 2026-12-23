@@ -35,30 +35,6 @@ With `--hull-git-worktree`, the wrapper SHALL replace the current-directory work
 - **WHEN** the caller launches the wrapper from `/path/to/project root/main` with `--hull-git-worktree`
 - **THEN** the workspace volume is passed as a single argument with value `/path/to/project root:/path/to/project root:rw`
 
-### Requirement: Launch directory is preserved
-The wrapper SHALL use the physical current directory as the container working directory and the basis for container naming, whether or not `--hull-git-worktree` is present.
-
-#### Scenario: Claude starts in the selected worktree
-- **WHEN** the caller launches from `/path/to/root/main` with `--hull-git-worktree`
-- **THEN** the container working directory is `/path/to/root/main`
-- **AND** the container name uses `main` as its prefix under the existing naming rules
-
-### Requirement: Wrapper option composition
-The wrapper SHALL consume `--hull-git-worktree` as a boolean option without forwarding it to Claude. It SHALL support this option with `--hull-shell` and `--hull-build` and preserve other Claude arguments under the existing forwarding rules.
-
-#### Scenario: Claude arguments are forwarded
-- **WHEN** the caller launches with `--hull-git-worktree -p "inspect this worktree"`
-- **THEN** Claude receives `-p` and `inspect this worktree` as separate arguments
-- **AND** Claude does not receive `--hull-git-worktree`
-
-#### Scenario: Shell mode uses the parent mount
-- **WHEN** the caller launches from `/path/to/root/main` with `--hull-shell --hull-git-worktree`
-- **THEN** the shell starts in `/path/to/root/main` with `/path/to/root` mounted read/write at its host path
-
-#### Scenario: Explicit image build and parent mount
-- **WHEN** the caller launches with `--hull-build --hull-git-worktree`
-- **THEN** the wrapper builds the image before starting the container with the parent-directory workspace mount
-
 ### Requirement: Git metadata within the parent is accessible
 With the parent-directory option, Git commands in the container SHALL be able to access shared metadata and sibling worktrees contained within the mounted parent, subject to existing filesystem permissions.
 
@@ -73,9 +49,9 @@ Wrapper help SHALL list `--hull-git-worktree` and explain the parent mount. `REA
 #### Scenario: Read documented worktree usage
 - **WHEN** a user reads the worktree instructions in `README.md` and `docs/security.md`
 - **THEN** an example changes directory to `/path/to/root/main` and invokes the wrapper using its managed command or absolute path
-- **AND** the text explains that `/path/to/root` is mounted read/write while Claude starts in `/path/to/root/main`
+- **AND** the text explains that `/path/to/root` is mounted read/write while the session starts in `/path/to/root/main`
 - **AND** it explains that sibling contents become writable, no Git root detection occurs, and references outside the parent are not exposed by this option
-- **AND** an example shows shell-mode composition where applicable (`--hull-shell` on agent wrappers, `-c` on the shell wrapper)
+- **AND** an example shows shell-mode composition where applicable (`--hull-shell` on an agent wrapper, `-c` on a shell wrapper)
 
 #### Scenario: Discover the option in wrapper help
 - **WHEN** the caller runs `--hull-help`
@@ -135,3 +111,27 @@ The wrapper SHALL refuse to mount a sensitive directory as the writable workspac
 #### Scenario: Non-exact override
 - **WHEN** the variable is set to `true`, `yes` or any value other than `1`
 - **THEN** the refusal remains in force
+
+### Requirement: Launch directory is the working directory
+The wrapper SHALL use the physical current directory as the container working directory and the basis for container naming, whether or not `--hull-git-worktree` is present.
+
+#### Scenario: The shell starts in the selected worktree
+- **WHEN** the caller launches from `/path/to/root/main` with `--hull-git-worktree`
+- **THEN** the container working directory is `/path/to/root/main`
+- **AND** the container name uses `main` as its prefix under the existing naming rules
+
+### Requirement: Worktree option composition
+The wrapper SHALL consume `--hull-git-worktree` as a boolean option without forwarding it to the session application. It SHALL support this option with `--hull-shell` and `--hull-build` and preserve other session arguments under the existing forwarding rules.
+
+#### Scenario: Session arguments are forwarded
+- **WHEN** the caller launches with `--hull-git-worktree -c "git status"`
+- **THEN** the session receives `-c` and `git status` as separate arguments
+- **AND** the session does not receive `--hull-git-worktree`
+
+#### Scenario: Shell mode uses the parent mount
+- **WHEN** the caller launches from `/path/to/root/main` with `--hull-shell --hull-git-worktree`
+- **THEN** the shell starts in `/path/to/root/main` with `/path/to/root` mounted read/write at its host path
+
+#### Scenario: Explicit image build and parent mount
+- **WHEN** the caller launches with `--hull-build --hull-git-worktree`
+- **THEN** the wrapper builds the image before starting the container with the parent-directory workspace mount
