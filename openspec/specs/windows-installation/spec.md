@@ -1,6 +1,7 @@
 # windows-installation Specification
 
 ## Purpose
+
 Lets Windows users install the PowerShell entry once per user, run it as a
 command from any project directory, update it from a newer source and remove
 it, without administrator rights and without keeping the checkout. Here

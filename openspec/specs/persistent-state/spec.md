@@ -2,37 +2,12 @@
 
 ## Purpose
 
-Preserve compatible shared Claude state while offering explicit application-home isolation and enforcing private credential directory ownership and permissions.
+Preserve compatible shared application state while offering explicit application-home isolation and enforcing private credential directory ownership and permissions.
 
 ## Requirements
 
-### Requirement: Compatible shared state by default
-With `HULL_AMBER_STATE_DIR` unset or empty, the wrapper SHALL mount `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` (or `<host_root>/<wrapper>/config` when a host sandbox data directory is active and no override is set) read/write at `/hull-home/.claude`, below a fresh per-session guest scratch `/hull-home`. Other home content, except toolchain state, profile `cache_dirs`, and opted-in read-only `.agents`, SHALL disappear with the session, without creating unused host cache or share directories.
-
-#### Scenario: Existing default profile
-- **WHEN** no state or Claude configuration override is selected on native Linux
-- **THEN** host `~/.claude` is the shared persistent source
-
-#### Scenario: Host-backed shared profile on Podman Machine
-- **WHEN** no override is selected and the session launches through the macOS or Windows entry with `<host_root>` active
-- **THEN** `<host_root>/<wrapper>/config` supplies Claude's configuration and credentials
-- **AND** they remain available after recreating the Podman Machine
-
-#### Scenario: Custom shared Claude directory
-- **WHEN** `CLAUDE_CONFIG_DIR` names a custom directory and isolated state is not selected
-- **THEN** that directory supplies Claude state and no host OpenSpec directory is mounted
-
-#### Scenario: Host OpenSpec configuration is not shared
-- **WHEN** the host has `~/.config/openspec` and a shared-state session starts
-- **THEN** the session has no mount from that directory
-- **AND** `/hull-home/.config/openspec` persists only when an installed toolchain declares it as state
-
-#### Scenario: Ephemeral home content
-- **WHEN** a shared-state session writes a file directly in `/hull-home`
-- **THEN** the write lands on per-session guest scratch (not host storage and not RAM `tmpfs`) and the file is absent in the next session
-
 ### Requirement: Explicit isolated application home
-A nonempty `HULL_AMBER_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing Claude state, toolchain state, and other home data, while overlaying `/hull-home/.cache` and `/hull-home/.npm` with `noexec` guest project-cache subdirectories so caches stay off host storage. The wrapper SHALL NOT add shared host Claude configuration or toolchain state mounts in this mode. A simultaneous nonempty host `CLAUDE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
+A nonempty `HULL_AMBER_STATE_DIR` SHALL select a dedicated writable `/hull-home`, while overlaying `/hull-home/.cache` and `/hull-home/.npm` with `noexec` guest project-cache subdirectories so caches stay off host storage. No shared host config or shared toolchain state mounts SHALL be added. A simultaneous nonempty host `CLAUDE_CONFIG_DIR` SHALL fail before launch. With a host sandbox root active, setup's default isolated path SHALL be `<host_root>/<wrapper>/state`.
 
 #### Scenario: Fresh isolated profile
 - **WHEN** a dedicated state directory is selected and host `CLAUDE_CONFIG_DIR` is unset or empty
@@ -50,7 +25,7 @@ A nonempty `HULL_AMBER_STATE_DIR` SHALL select a dedicated writable home at `/hu
 - **AND** its contents persist on the host if the Podman Machine is later recreated
 
 ### Requirement: Private credential directories
-The wrapper SHALL create selected state directories with user-only permissions and verify caller ownership and read/write/search access. It SHALL reject group/other access on the shared Claude directory or isolated home and its existing `.claude` directory, except when the path lies strictly inside a Windows host-verified sandbox data directory on a confirmed `drvfs`/`9p` mount whose user-only Windows NTFS ACL and non-reparse-point safety were verified by the Windows entry before entering WSL. Errors SHALL carry the wrapper prefix, identify the path and suggest explicit repair or permission-enforcing storage; existing permissions SHALL NOT be repaired recursively. Access SHALL be checked before a path is resolved, so no raw shell error replaces the wrapper's diagnostic.
+The wrapper SHALL create selected state directories with user-only permissions and verify caller ownership and read/write/search access. It SHALL reject group/other access on the shared configuration directory or isolated home and its existing `.claude` directory, except when the path lies strictly inside a Windows host-verified sandbox data directory on a confirmed `drvfs`/`9p` mount whose user-only Windows NTFS ACL and non-reparse-point safety were verified by the Windows entry before entering WSL. Errors SHALL carry the wrapper prefix, identify the path and suggest explicit repair or permission-enforcing storage; existing permissions SHALL NOT be repaired recursively. Access SHALL be checked before a path is resolved, so no raw shell error replaces the wrapper's diagnostic.
 
 #### Scenario: Private state created
 - **WHEN** a selected credential directory is absent on a filesystem supporting Unix permissions
@@ -70,16 +45,16 @@ The wrapper SHALL create selected state directories with user-only permissions a
 - **AND** native Linux paths, macOS `virtiofs` paths, and `drvfs` paths outside the verified sandbox root still require strict POSIX `0700` permissions
 
 #### Scenario: Directory the caller cannot enter
-- **WHEN** the shared Claude directory, an installed toolchain's declared state directory, the isolated home or one of its children exists with mode `000`
+- **WHEN** the shared configuration directory, a shared directory, the isolated home or one of its children exists with mode `000`
 - **THEN** startup fails before image operations with `hull-amber: state directory is not accessible: <path>` and a hint to grant the caller access or choose another directory
-- **AND** stderr contains no shell error such as `cd: ... Permission denied`
+- **AND** stderr contains no raw error such as `cd: ... Permission denied`
 
 #### Scenario: Directory that cannot be created
 - **WHEN** a selected state directory is absent and its parent does not let the caller create it
 - **THEN** startup fails before image operations with a prefixed error naming the directory that could not be created
 
 ### Requirement: Resolved state paths and isolation scope
-The wrapper SHALL resolve state sources to physical absolute paths. `HULL_AMBER_STATE_DIR` and the configuration override SHALL be absolute and free of colon, CR and LF, checked before any engine operation. In isolated mode, configuration children and the CA mount parent SHALL stay private within the home; escaping symlinks SHALL fail. Documentation SHALL distinguish state isolation from workspace or socket access.
+The wrapper SHALL resolve selected state sources to physical absolute paths. `HULL_AMBER_STATE_DIR` and the configuration override SHALL be absolute and free of colon, CR and LF, checked before any engine operation. In isolated mode, every configuration child and the CA mount parent SHALL resolve within that home and be private; escaping configuration symlinks SHALL fail. Documentation SHALL distinguish application-state isolation from access granted independently by workspace mounts or socket delegation.
 
 #### Scenario: Top-level state alias
 - **WHEN** the selected state path is a symlink to an accessible private directory
@@ -98,7 +73,7 @@ The wrapper SHALL resolve state sources to physical absolute paths. `HULL_AMBER_
 - **THEN** startup fails naming the directory
 
 ### Requirement: Explicit migration and reversible selection
-The wrapper SHALL neither copy nor merge credentials or settings automatically. Documentation SHALL describe fresh isolated login, deliberate copying of selected state with sessions stopped, permission checks, and returning to shared mode by unsetting `HULL_AMBER_STATE_DIR`. Changing modes SHALL NOT delete either profile.
+The wrapper SHALL neither copy nor merge credentials or settings automatically. Documentation SHALL describe a fresh isolated home, deliberate copying of selected state with sessions stopped, permission checks, and returning to shared mode by unsetting `HULL_AMBER_STATE_DIR`. Changing modes SHALL NOT delete either profile.
 
 #### Scenario: Isolated state reused and deselected
 - **WHEN** a user restarts with the same dedicated home and later unsets the state override
@@ -106,7 +81,7 @@ The wrapper SHALL neither copy nor merge credentials or settings automatically. 
 
 #### Scenario: Migration instructions reviewed
 - **WHEN** a user reads the state-mode documentation
-- **THEN** it identifies source and destination layouts, conflict handling, credential visibility to the agent, backup privacy, and the lack of automatic imports
+- **THEN** it identifies source and destination layouts, conflict handling, visibility of copied secrets to the session, backup privacy, and the lack of automatic imports
 
 ### Requirement: Private state creation preserves the host process umask
 Private state-directory creation SHALL NOT change the umask inherited by subsequent host image, launch, or lifecycle commands. Missing state directories SHALL still be created with user-only permissions in shared and isolated modes. Existing ownership, access, mode, and resolved-path checks SHALL remain enforced without recursive permission repair. Documentation SHALL distinguish this host creation policy from actual container process and file modes.
@@ -117,7 +92,7 @@ Private state-directory creation SHALL NOT change the umask inherited by subsequ
 - **AND** the created state directories deny group and other access
 
 #### Scenario: Private creation applies in both state modes
-- **WHEN** shared Claude configuration, toolchain state, or an isolated application home and its configuration directories must be created
+- **WHEN** shared configuration, toolchain state, or an isolated application home and its configuration directories must be created
 - **THEN** each directory created by those state operations has user-only permissions
 - **AND** existing private-directory validation and isolated symlink-escape rejection still apply
 
@@ -151,33 +126,47 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 - **THEN** the managed launcher refuses it before starting the wrapper
 
 ### Requirement: Read-only state
-`HULL_AMBER_READONLY_STATE`, a boolean (`1`, `true`, `yes`; empty, `0`, `false`, `no`), SHALL mount the Claude configuration directory, every shared directory and existing declared toolchain state directories read-only below the guest scratch `/hull-home`. They SHALL come from shared state (including host-backed `<host_root>/shared/<relative>` and the toolchain state area when active) or from the isolated home. The launcher SHALL NOT create them, check their owner or privacy, or pass them to restricted preparation as writable. Missing toolchain state directories SHALL be skipped; the isolated home itself SHALL NOT be mounted. In read-only state mode, `/hull-cache` and profile `cache_dirs` SHALL use per-session guest scratch instead of persistent project caches.
+`HULL_AMBER_READONLY_STATE` (`1`/`true`/`yes` vs empty/`0`/`false`/`no`) SHALL mount existing accessible config and shared directories read-only below the guest scratch `/hull-home`, without creating them, checking privacy, or marking them writable. The isolated home itself SHALL NOT be mounted. In read-only state mode, `/hull-cache` and profile `cache_dirs` SHALL use per-session guest scratch instead of persistent project caches.
 
 #### Scenario: Read-only shared state
-- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set, `~/.claude` exists and a registered `openspec` toolchain declares `.config/openspec` with state under `~/.config/hull-toolchain-state/openspec/.config/openspec`
-- **THEN** the session sees the Claude configuration and that toolchain state read-only and writes there fail
+- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set and the shared configuration directories exist
+- **THEN** the session sees them read-only and writes there fail
 - **AND** `/hull-cache` is backed by ephemeral per-session scratch without mutating persistent project cache
 
 #### Scenario: Read-only host-backed shared state on Podman Machine
-- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set on a macOS or Windows Podman Machine launch with `<host_root>` active and `<host_root>/<wrapper>/config`, `<host_root>/shared/<relative>` and `<host_root>/shared/.config/hull-toolchain-state/openspec/.config/openspec` exist
-- **THEN** the launcher mounts those host-backed directories read-only below the guest scratch `/hull-home` without creating missing directories or treating them as writable
-
-#### Scenario: Read-only isolated toolchain state
-- **WHEN** read-only state is selected with an isolated home and a registered `openspec` toolchain declares `.config/openspec` that exists within that home
-- **THEN** the launcher mounts that directory read-only at `/hull-home/.config/openspec` below the guest scratch session home
-
-#### Scenario: Read-only toolchain state escapes the isolated home
-- **WHEN** read-only state is selected with an isolated home and a declared toolchain state path resolves outside that home
-- **THEN** the launcher rejects the launch
-
-#### Scenario: Missing toolchain state is skipped
-- **WHEN** read-only state is selected and a declared toolchain state directory does not exist
-- **THEN** the launcher skips that directory without creating it and still mounts the existing read-only state
+- **WHEN** `HULL_AMBER_READONLY_STATE=1` is set on a macOS or Windows Podman Machine launch with `<host_root>` active and `<host_root>/<wrapper>/config` and `<host_root>/shared/<relative>` exist
+- **THEN** the launcher mounts both host-backed directories read-only below the guest scratch `/hull-home` without creating missing directories or treating them as writable
 
 #### Scenario: Missing state
 - **WHEN** read-only state is selected and a configuration directory does not exist
-- **THEN** the launch stops before the engine and names the missing directory
+- **THEN** the launch stops before the engine names the missing directory
 
 #### Scenario: Inaccessible read-only state
 - **WHEN** read-only state is selected and a configuration directory exists but the caller cannot enter it
-- **THEN** the launch stops before image operations with a prefixed error naming that directory, without a shell error
+- **THEN** the launch stops before image operations with a prefixed error naming that directory, without a raw error
+
+### Requirement: Shared state by default
+With `HULL_AMBER_STATE_DIR` unset or empty, the wrapper SHALL mount `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` (or `<host_root>/<wrapper>/config` when a host sandbox root is active) read/write at `/hull-home/.claude` below a fresh per-session guest scratch `/hull-home`. Other home content, except toolchain state, profile `cache_dirs`, and opted-in read-only `.agents`, SHALL disappear with the session, without creating unused host cache or share directories.
+
+#### Scenario: Existing default profile
+- **WHEN** no state or configuration-directory override is selected on native Linux
+- **THEN** host `~/.claude` is the shared persistent source
+- **AND** session state written in one session is available in the next
+
+#### Scenario: Host-backed shared profile on Podman Machine
+- **WHEN** no override is selected and the session launches through the macOS or Windows entry with `<host_root>` active
+- **THEN** `<host_root>/<wrapper>/config` supplies the wrapper's persistent configuration
+- **AND** session state and configuration survive recreation of the Podman Machine
+
+#### Scenario: Custom shared configuration directory
+- **WHEN** `CLAUDE_CONFIG_DIR` names a custom directory and isolated state is not selected
+- **THEN** that directory supplies the session state
+
+#### Scenario: Host OpenSpec configuration is not shared
+- **WHEN** the host has `~/.config/openspec` and a shared-state session starts
+- **THEN** the session has no mount from that directory
+- **AND** `/hull-home/.config/openspec` persists only when an installed toolchain declares it as state
+
+#### Scenario: Ephemeral home content
+- **WHEN** a shared-state session writes a file directly in `/hull-home`
+- **THEN** the write lands on per-session guest scratch (not host storage and not RAM `tmpfs`) and the file is absent in the next session
