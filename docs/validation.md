@@ -1,5 +1,35 @@
 # Validation record
 
+## Spec alignment with the reference (2026-12-23)
+
+**Change:** `align-wrapper-specs` in `hull-core`.
+
+**Plan counts.** Before: 123 `before` items (65 different, 34 missing, 19 extra, 5 missing capabilities) and 2 `range` items. After: no `before` items and only the two `range` items of `align-nested-task-limit` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation", both missing).
+
+**Capabilities created:** `egress-traffic-log`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state`, `wrapper-help`, and the wrapper's own `claude-wrapper`.
+
+**Exceptions (`openspec/reference-exceptions.json`):**
+- `container-launcher` "Offline is the default runtime mode" - `omitted`: Claude declares authentication methods, so the shared rule defaults to provider mode and `Runtime modes with an offline default` states it.
+- `network-egress` "Destination-binding acceptance evidence" - `omitted`: the requirement states the reference repository's acceptance evidence; wrapper adoptions carry their own validation records.
+- `runtime-image` "The runtime image starts Bash" - `omitted`: the Claude runtime image starts the agent CLI; `claude-wrapper` states the agent image entrypoint and home.
+- `persistent-state` "Explicit isolated application home", "Private credential directories", "Resolved state paths and isolation scope" and "Shared state by default" - `variant`: the wrapper's native configuration directory is `.claude` and its configuration variable is `CLAUDE_CONFIG_DIR`.
+
+**Extras moved:** "Independent approvals", "Separate Claude authentication profiles" and "Authenticated account-profile reduction evidence" moved to `claude-wrapper`.
+
+**Extras deleted or replaced by the reference text:** `container-isolation` "Agent containers drop all capabilities and privilege gains"; `container-launcher` "Actionable missing-setup admission" and "First-user setup guidance"; `container-setup` "Profile-declared shared-directory privacy"; `network-egress` "Guard runtime test uses the wrapper's native home", "Operator-selected runtime modes" and "Shared components match the hull-core reference copy"; `persistent-state` "Compatible shared state by default"; `runtime-image` "Pinned CLI matches the tested policy version" and "Version updates follow explicit maintenance"; `shared-launcher` "Claude agent launcher part", "Claude launcher tests cover only Claude's part", "Guest storage in the shared core" and "Launcher runs on the shared core"; `workspace-mounts` "Launch directory is preserved" and "Wrapper option composition".
+
+**Copies removed from own capabilities:** None; `claude-wrapper` is new and holds only the three moved agent rules. Product Purposes equal the reference's with the wrapper's names.
+
+**Defects found:** None beyond the shared `tools/legacy-names.py` citation defect fixed in the `hull-opal` group.
+
+**Checks:**
+- `python3 -I tools/propagate.py ../hull-amber hull-ref-22 HEAD` from `hull-core`: 2 requirement work items, both `range`; exit 0.
+- `openspec validate --specs` in `hull-amber`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and a title search for the renamed titles outside `openspec/changes/archive/`: passed. The shared `tests/windows/shim_tests.ps1` keeps the pre-`hull-ref-23` test labels until the adoption.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs`: passed.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-amber` pushed
