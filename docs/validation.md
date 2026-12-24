@@ -1,5 +1,47 @@
 # Validation record
 
+## Adoption of `hull-ref-23`: 2026-12-24
+
+**Adopted.** `hull-core` tag `hull-ref-23`, commit `b9ec8a27b70bf455a633b19f6da928484fff8e1b`, from `hull-ref-22`. The [reference validation](https://github.com/yarilc/hull-core/blob/b9ec8a27b70bf455a633b19f6da928484fff8e1b/docs/validation.md#tag-hull-ref-23-2026-12-24) holds the reference's checks. The adoption checklist used map SHA-256 `cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b`.
+
+`tools/propagate.py --apply` modified seven shared files — `launcher/engine/containers.conf`, `tests/fake_podman.py`, `tests/test_alignment.py`, `tests/test_engine.py`, `tests/test_guard.py`, `tests/test_launcher.py`, `tests/windows/shim_tests.ps1` — and added `tests/common_runtime_cases.py`, `tests/engine_runtime_cases.py`, `tests/spec_alignment.py` and `tests/systemd-sample.{aarch64,x86_64}.Containerfile`. It re-rendered `README.md`, `docs/security.md` and `docs/toolchains.md`, moved the `tests/test_reference_copy.py` manifest and the tag and commit references in `README.md` and `docs/network-contract.md`, and wrote `openspec/reference-requirements.json` for `hull-ref-23`.
+
+**Review audit.** All 14 `review:` lines of the plan were checked and are references in prose or fixture code, not hand-written lists of `tests/` files: `AGENTS.md:108,109,133,322`; `agent/launcher.sh:2`; `docs/network-contract.md:245,247,248,306,310`; `tests/test_network_runtime.py:280`; `tests/test_setup_wrapper.py:7`; `tests/test_wrapper.py:4,20`. No review line needed an edit.
+
+**Wrapper edits.**
+
+- `tests/test_runtime.py`: removed the wrapper's own `SessionEngineTests`, the helpers and Alpine sample pins used only by it, and every `RuntimeTests` case marked `dropped` for `hull-amber` in `docs/launcher-test-map.md#runtime-cases` (16 cases). Kept the three `kept` cases `test_build_context_excludes_sensitive_and_unrelated_files`, `test_image_smoke_both_state_modes` and `test_native_help_and_version_without_tty`. Added the two shared imports on their own lines:
+  `from engine_runtime_cases import SessionEngineTests` and
+  `from common_runtime_cases import CommonRuntimeTests`.
+- `tests/run-runtime.sh`: forwards both `HULL_TEST_ENGINE_SAMPLE` and `HULL_TEST_SYSTEMD_SAMPLE` to the runner container when set.
+- `CHANGELOG.md`: added the `hull-ref-23` adoption bullet under `### Changed`, keeping the existing `hull-ref-21` note, and the two `hull-ref-23` Fixed entries: **Nested task limits** and **Image tools in the security guide**.
+
+**Specs.** By rule D4 of `define-two-cycle-process`, `align-nested-task-limit` was transcribed into `openspec/specs/session-container-engine/spec.md` with no wrapper OpenSpec change: added the two verbatim requirements `Nested engine defaults and PID-namespace-safe reconciliation` (2 scenarios) and `Nested containers have no default task limit` (3 scenarios). `tests.test_alignment` reports no spec departures and no stale exceptions against `openspec/reference-requirements.json`.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, host Python 3.11.2, workspace on `virtiofs`, rootless Podman server 6.2.1 with client 4.3.1 over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`), without registry access. A subagent on a cheaper, faster model ran a prepared script with private `TMPDIR` and `HULL_TEST_TMPDIR` directories under the scratch directory; its report was checked against the log.
+
+| Check | Result |
+| --- | --- |
+| Post-edit migration and requirement check | `migration_notes()` returned 0 lines; `tests.test_alignment` passed with the spec alignment check green (included in the checklist run below). |
+| `HULL_TEST_TMPDIR=<private directory> python3 -B -m unittest -v tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_image_pins` | Passed: 95 tests, OK. |
+| Beyond the checklist: `python3 -B -m unittest -v tests.test_setup_wrapper tests.test_release_packaging` | Passed: 41 tests, OK. |
+| Isolated runtime discovery: `python3 -I -m unittest discover -s tests -p test_runtime.py` | Passed: 38 tests skipped (25 `CommonRuntimeTests`, 10 `SessionEngineTests`, 3 `RuntimeTests`). |
+| `openspec validate --specs` | Passed: 23 specs, 0 failed. |
+| Reference renderer: `python3 -I ../hull-core/tools/render_docs.py --check --target . --tag hull-ref-23` | Passed. |
+| `python3 -I ../hull-core/tools/legacy-names.py .` | Passed. |
+| `bash -n tests/run-runtime.sh` | Passed. |
+| Compilation, host and Python 3.9 | `COMPILE_OK` on host `python3 -I` and in cached Rocky Linux 9 image `459155a169a0` with `--interactive --network=none --read-only` for `tests/test_runtime.py`. |
+| Runtime and engine modes | Unavailable: `localhost/hull-amber:latest`, `localhost/hull-amber-engine:latest`, `localhost/hull-amber-guard-toolchain:development` and `quay.io/podman/stable` are absent from the session engine, which has no registry access, and the session cannot start a nested engine (`newuidmap`). `--qualification`, `--wrapper`, the default mode and `--network` are pending host runs. |
+| CI-equivalent packaging dry-run at Commit 1 `96509316b906b4412503e9374de08177c9a079e2` | Passed with `--source-repository yarilc/hull-amber`, `--source-revision 96509316b906b4412503e9374de08177c9a079e2`, `SOURCE_DATE_EPOCH=1798144727`. `sha256sum -c SHA256SUMS`: both archives OK. `--verify-archives`: `Verified hull-amber-v1.2.0.tar.gz and hull-amber-v1.2.0.zip (90 files): identical trees, manifest complete, --hull-version and --hull-help passed`. Temporary archives were removed. |
+| `git diff --check main HEAD` | Passed. |
+| `python3 -I .github/scripts/privacy.py check --ref refs/heads/adopt-hull-ref-23` | Passed. |
+
+Follow-up after closure:
+
+- On WSL or the macOS Podman Machine, from `hull-core`, at the next product release: `bash tools/adoption-run.sh ../hull-amber hull-ref-15 <new reference>` (pending). It runs the runner modes in full, including the modes unavailable here.
+- On a Windows host, from `hull-core`: `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>`, on Windows PowerShell 5.1 (pending).
+- Check hosted CI after the operator pushes the merge.
+
 ## Change: `fix-wrapper-netlog-runtime-cleanup` (2026-12-24)
 
 **Cause.** Since `hull-ref-13`, a provider session keeps its traffic log under
