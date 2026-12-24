@@ -7,27 +7,19 @@ Defines the Claude wrapper's own agent rules: its approval preference, authentic
 ## Requirements
 
 ### Requirement: Independent approvals
-`HULL_AMBER_YOLO` SHALL control only the `--dangerously-skip-permissions` argument that Claude's approval-bypass hook adds in Claude mode. It SHALL accept the shared boolean forms case-insensitively and reject invalid values before image operations. Shell mode SHALL NOT receive the flag.
+`HULL_AMBER_YOLO` SHALL control only the `--dangerously-skip-permissions` argument that Claude's approval-bypass hook adds in Claude mode.
 
-Shell, YOLO and native permission settings SHALL NOT weaken the outer network boundary, and a session container engine SHALL NOT widen it.
-
-#### Scenario: Four combinations in either state mode
-- **WHEN** unrestricted runtime mode is selected with YOLO enabled and disabled, in shared and isolated modes
-- **THEN** only YOLO determines flag injection, and no session receives a Podman socket or a delegation variable
-- **AND** a leftover exact Podman opt-in stops startup with migration guidance in both modes
+#### Scenario: Enabled YOLO adds the flag
+- **WHEN** the operator enables `HULL_AMBER_YOLO` for a Claude session
+- **THEN** the wrapper adds `--dangerously-skip-permissions`
 
 #### Scenario: Native permissions explicitly supplied
 - **WHEN** YOLO is disabled but a native permission flag is passed directly to Claude
 - **THEN** the wrapper forwards that argument without claiming to enforce native approvals
 - **AND** disabled YOLO overrides neither native CLI arguments nor saved permission settings
 
-#### Scenario: Approvals cannot change egress
-- **WHEN** an offline or provider session uses shell mode, YOLO, or a native permission-bypass setting
-- **THEN** its selected network restriction still applies
-- **AND** a leftover exact `HULL_AMBER_PODMAN=1` stops startup in either state mode, and containers started by the session's engine get no network path that the session lacks
-
 ### Requirement: Separate Claude authentication profiles
-Provider mode SHALL require a named protected profile. `anthropic-api` SHALL allow only `api.anthropic.com:443` as its base destination. `anthropic-account` SHALL separately authorize only the measured account hosts needed inside the container. SSO, optional features, third-party clouds, and gateways SHALL require distinct explicit additions or profiles with dated inventories. A provider session SHALL forward `ANTHROPIC_API_KEY` by name only when the selected policy profile is `anthropic-api` and the variable is set.
+Provider mode SHALL require a named protected profile. `anthropic-api` SHALL allow only `api.anthropic.com:443` as its base destination. `anthropic-account` SHALL separately authorize only the measured account hosts needed inside the container. A provider session SHALL forward `ANTHROPIC_API_KEY` by name only when the selected policy profile is `anthropic-api` and the variable is set.
 
 #### Scenario: API and account inventories
 - **WHEN** API authentication is selected
@@ -38,11 +30,6 @@ Provider mode SHALL require a named protected profile. `anthropic-api` SHALL all
 - **WHEN** an account-profile session opens a CONNECT tunnel to `claude.ai` or `claude.com`
 - **THEN** the proxy denies it with a policy reason and records only the sanitized host, port and reason
 - **AND** no policy is extended automatically
-
-#### Scenario: Operator needs a removed host
-- **WHEN** an operator needs `claude.ai` or `claude.com` in a session
-- **THEN** that requires a separately named profile in an operator policy
-- **AND** the exact base `anthropic-account` profile cannot be extended in place
 
 #### Scenario: Account credentials without an API key
 - **WHEN** provider mode selects the account profile with usable existing account credentials and no ANTHROPIC_API_KEY
@@ -65,3 +52,10 @@ An account-profile host reduction SHALL count as accepted only after operator-ru
 - **WHEN** any check fails or a denial names a removed host
 - **THEN** the measured denials are recorded
 - **AND** the account profile is restored to its previous host set under a new revision instead of being broadened automatically at runtime
+
+### Requirement: Runtime image entrypoint and home
+The runtime image SHALL use `claude` as its entrypoint with `HOME=/hull-home` and `CLAUDE_CONFIG_DIR=/hull-home/.claude`, and `/workspace` as the working directory. Its home SHALL be created in a layer and contain no baked-in credentials.
+
+#### Scenario: Image entrypoint and home
+- **WHEN** a container starts from the runtime image
+- **THEN** its entrypoint is `claude`, `HOME` is `/hull-home`, and `CLAUDE_CONFIG_DIR` is `/hull-home/.claude`

@@ -30,6 +30,27 @@
 
 No runner mode covers these specification and document changes.
 
+### Fixes after verification (2026-12-24)
+
+**Housekeeping.** Branch `align-wrapper-specs-fixes` from `main`. Product specs take the reference texts of group 10: "Transparent invocation and terminal handling", the renamed "Runtime modes with a profile default", and the seven requirements added to `container-launcher`, `network-egress` and `shared-launcher` ("Approval bypass preference validation", "Launch verification boundaries are documented", "Workspace-index container names", "Owned container identity evidence", "Interrupted creation reconciliation", "Agent session settings win over toolchain variables" and "Other provider upstreams need named profiles").
+
+**Own-capability decisions.**
+- **Removed restatements:** none; the capability is new and its other requirement is the agent's own.
+- **Split:** "Independent approvals" keeps `HULL_AMBER_YOLO` control of `--dangerously-skip-permissions` and its native-argument behavior; the boolean validation, shell/probe exclusion, boundary and delegation rules are in `container-launcher/Approval bypass preference validation`, `container-isolation/Shell options do not weaken the network boundary` and `container-launcher/Leftover delegation opt-in is refused`. "Separate Claude authentication profiles" keeps the `anthropic-api` and `anthropic-account` hosts and `ANTHROPIC_API_KEY` rules; the named-profile rule for other upstreams and browser callbacks is in `network-egress/Other provider upstreams need named profiles`, and wildcard rejection is in `network-egress/Exact destination enforcement outside the agent`.
+- **Agent rules kept:** "Authenticated account-profile reduction evidence".
+- **Entrypoint requirement added:** "Runtime image entrypoint and home" states the `claude` entrypoint, `/hull-home` and `CLAUDE_CONFIG_DIR=/hull-home/.claude` from `Containerfile` and the profile.
+
+**Exception reasons edited.** `container-launcher` "Offline is the default runtime mode" names "Runtime modes with a profile default". `runtime-image` "The runtime image starts Bash" names `claude-wrapper` "Runtime image entrypoint and home".
+
+**Checks.**
+- `python3 -I tools/propagate.py ../hull-amber hull-ref-22 HEAD` from `hull-core`: `requirement work: 2`, both `range` (`session-container-engine` "Nested containers have no default task limit" and "Nested engine defaults and PID-namespace-safe reconciliation", both missing).
+- `openspec validate --specs`: 23 passed, 0 failed.
+- `git diff --check`, `python3 -I ../hull-core/tools/legacy-names.py .` and the title search outside archive and validation record: passed.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes`: passed.
+- Own-capability check: no restatement remains; each split states only the agent's part; an own requirement states the `claude` entrypoint of `Containerfile`.
+
+No runner mode covers these specification and document changes.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of `hull-amber` pushed
