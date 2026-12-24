@@ -53,9 +53,9 @@ An account-profile host reduction SHALL count as accepted only after operator-ru
 - **THEN** the measured denials are recorded
 - **AND** the account profile is restored to its previous host set under a new revision instead of being broadened automatically at runtime
 
-### Requirement: Runtime image entrypoint and home
-The runtime image SHALL use `claude` as its entrypoint with `HOME=/hull-home` and `CLAUDE_CONFIG_DIR=/hull-home/.claude`, and `/workspace` as the working directory. Its home SHALL be created in a layer and contain no baked-in credentials.
+### Requirement: Runtime image entrypoint
+The runtime image SHALL use `claude` as its entrypoint and SHALL set `CLAUDE_CONFIG_DIR=/hull-home/.claude`.
 
-#### Scenario: Image entrypoint and home
+#### Scenario: Image entrypoint
 - **WHEN** a container starts from the runtime image
-- **THEN** its entrypoint is `claude`, `HOME` is `/hull-home`, and `CLAUDE_CONFIG_DIR` is `/hull-home/.claude`
+- **THEN** its entrypoint is `claude` and `CLAUDE_CONFIG_DIR` is `/hull-home/.claude`
